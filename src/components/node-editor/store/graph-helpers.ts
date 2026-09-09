@@ -101,7 +101,7 @@ export function applyComputedOutputs(
   errorMessage: string | undefined
 ): Node<NodeData> {
   const updatedOutputs = node.data.outputs.map((outPort) =>
-    outputs[outPort.id] !== undefined ? { ...outPort, value: outputs[outPort.id] } : outPort
+    ({ ...outPort, value: outputs[outPort.id] })
   );
   return {
     ...node,

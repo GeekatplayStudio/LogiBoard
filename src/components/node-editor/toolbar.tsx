@@ -14,6 +14,7 @@ import {
   HelpCircle,
   Info,
   Box,
+  Layers,
   Repeat,
   Timer,
   Terminal as TerminalIcon,
@@ -61,6 +62,7 @@ export default function Toolbar({
   const setStepDelayMs = useNodeEditorStore((s) => s.setStepDelayMs);
   const runLoops = useNodeEditorStore((s) => s.runLoops);
   const setRunLoops = useNodeEditorStore((s) => s.setRunLoops);
+  const setIsLayersViewOpen = useNodeEditorStore((s) => s.setIsLayersViewOpen);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -194,7 +196,16 @@ export default function Toolbar({
       <Button variant="outline" size="sm" onClick={onToggleTerminal} className={`${iconBtn} hover:!text-sky-300`} title="Toggle the output terminal">
         <TerminalIcon className="w-3.5 h-3.5" />
       </Button>
-      <Button variant="outline" size="sm" onClick={onToggle3D} className={`${iconBtn} hover:!text-cyan-300`} title="Flow 3D preview (three.js)">
+      <Button
+        variant="outline"
+        size="sm"
+        onClick={() => setIsLayersViewOpen(true)}
+        className={`${iconBtn} hover:!text-purple-300`}
+        title="3D Dimension Stack & Multi-Workspace Manager (Duplicate, Bridge, and Share Inputs/Outputs in 3D)"
+      >
+        <Layers className="w-3.5 h-3.5" />
+      </Button>
+      <Button variant="outline" size="sm" onClick={onToggle3D} className={`${iconBtn} hover:!text-cyan-300`} title="Flow 3D Spatial Visualizer (Three.js WebGL Orbit)">
         <Box className="w-3.5 h-3.5" />
       </Button>
       <Link href="/device-lab">

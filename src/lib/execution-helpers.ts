@@ -123,7 +123,7 @@ export function computeNodeOutputs(
       outputs.out = !inputs.a;
       break;
     case "xorGate":
-      outputs.out = inputs.a !== inputs.b;
+      outputs.out = Boolean(inputs.a) !== Boolean(inputs.b);
       break;
     case "norGate":
       outputs.out = !(inputs.a || inputs.b);
@@ -281,8 +281,9 @@ export function computeNodeOutputs(
       break;
     }
     case "maxSelectorNode": {
-      const vals = Object.values(inputs)
-        .map((v) => Number(v))
+      const vals = Object.entries(inputs)
+        .filter(([key]) => key !== "enabled")
+        .map(([, v]) => Number(v))
         .filter((v) => !isNaN(v));
       outputs.out = vals.length ? Math.max(...vals) : 0;
       break;
@@ -386,7 +387,13 @@ export async function handleTriggerOperation(
   }
   else if (type === "textOutputNode") {
     nextTriggerPort = "outTrigger";
-  } 
+  }
+  else if (type === "layerOutputNode") {
+    nextTriggerPort = "outTrigger";
+  }
+  else if (type === "layerInputNode") {
+    nextTriggerPort = "outTrigger";
+  }
   else if (type === "ifElseTrigger") {
     nextTriggerPort = resolveConditionFlag(inputs.condition) ? "onTrue" : "onFalse";
   }

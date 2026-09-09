@@ -91,6 +91,8 @@ async def compile_and_run_graph(nodes_json: List[Any], edges_json: List[Any]) ->
     step, so the plain-TypedDict LastValue channels can never see concurrent
     writes.
     """
+    from backend.engine.dimensions import portal_dependencies
+    edges_json = portal_dependencies(nodes_json, edges_json)
     nodes_by_id = {n["id"]: n for n in nodes_json}
     active_nodes = [n for n in nodes_json if n.get("type") in ACTIVE_TYPES]
     active_ids = {n["id"] for n in active_nodes}
@@ -139,7 +141,11 @@ async def compile_and_run_graph(nodes_json: List[Any], edges_json: List[Any]) ->
     entries += _data_dependency_order(orphans, data_edges)
 
     if not entries:
-        return {"success": True, "logs": ["No active execution nodes found."], "outputs": {}, "trace": []}
+        from backend.engine.passive import evaluate_passive_node
+        state = {"nodes": nodes_by_id, "edges": edges_json, "outputs": {}, "logs": []}
+        for node in nodes_json:
+            evaluate_passive_node(node["id"], state)
+        return {"success": True, "logs": ["Evaluated passive graph."], "outputs": state["outputs"], "trace": []}
 
     # 2. Report — but do not execute — nodes no trigger path can ever reach
     # (e.g. bridge clones sitting in a dimension with no trigger wiring).

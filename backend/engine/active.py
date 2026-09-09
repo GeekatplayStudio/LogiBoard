@@ -48,7 +48,8 @@ async def run_node_task(node_id: str, state: GraphState, fired_port: str = None)
     node = state["nodes"][node_id]
     node_type = node["type"]
     config = node["data"].get("config", {})
-    inputs = resolve_inputs(node_id, state)
+    from backend.engine.dimensions import resolve_dimension_inputs, portal_source
+    inputs = resolve_dimension_inputs(node_id, state, resolve_inputs)
 
     outputs = {}
     log_msg = f"Executing node {node_id} ({node['data']['label']})"
@@ -59,7 +60,10 @@ async def run_node_task(node_id: str, state: GraphState, fired_port: str = None)
 
     try:
         # 1. Custom Python execution
-        if node_type == "pythonScript":
+        if node_type == "layerInputNode":
+            source = portal_source(node, state["nodes"].values())
+            outputs = {"value": evaluate_passive_node(source["id"], state).get("value")}
+        elif node_type == "pythonScript":
             script_code = config.get("code", "")
             # Security AST check
             validate_python_code(script_code)
@@ -247,6 +251,14 @@ async def run_node_task(node_id: str, state: GraphState, fired_port: str = None)
 
     # Update output states
     state["outputs"][node_id] = outputs
+    shared_id = config.get("sharedId") if config.get("isMultiDimensional") else None
+    if shared_id:
+        for instance in state["nodes"].values():
+            instance_config = instance.get("data", {}).get("config", {})
+            if instance_config.get("sharedId") == shared_id:
+                identity = {key: instance_config.get(key) for key in ("isMultiDimOrigin", "originLayerId")}
+                instance["data"]["config"] = {**node["data"].get("config", {}), **identity}
+                state["outputs"][instance["id"]] = dict(outputs)
     return state
 
 

@@ -14,6 +14,11 @@ export interface NlGraphSpec {
     config?: Record<string, unknown>;
     /** static values for unwired data input ports, keyed by port id */
     inputs?: Record<string, unknown>;
+    /** inline wiring: input port id -> "sourceNodeId.sourcePortId". The
+     * node-local alternative to the edges array — because each node carries
+     * its own connections, a truncated model reply still yields a WIRED
+     * partial graph instead of nodes-but-no-edges. */
+    wires?: Record<string, string>;
   }[];
   edges?: { source?: string; sourceHandle?: string; target?: string; targetHandle?: string }[];
 }
@@ -49,6 +54,7 @@ export function materializeNlGraph(spec: NlGraphSpec, idPrefix = `nl_${Date.now(
   const problems: string[] = [];
   const nodes: Node<NodeData>[] = [];
   const idMap = new Map<string, string>();
+  const acceptedIndices = new Set<number>();
 
   for (const [i, n] of (spec.nodes ?? []).entries()) {
     const def = n.type ? NODE_DEFINITIONS[n.type] : undefined;
@@ -56,8 +62,14 @@ export function materializeNlGraph(spec: NlGraphSpec, idPrefix = `nl_${Date.now(
       problems.push(`Unknown node type "${n.type}" — skipped.`);
       continue;
     }
+    const proposedId = String(n.id ?? i);
+    if (idMap.has(proposedId)) {
+      problems.push(`Duplicate node id "${proposedId}" — skipped.`);
+      continue;
+    }
     const id = `${idPrefix}_${i}`;
-    idMap.set(String(n.id ?? i), id);
+    idMap.set(proposedId, id);
+    acceptedIndices.add(i);
     // Config is filtered to keys the definition declares — the model cannot
     // introduce arbitrary state (pythonScript.code is the one free-form key
     // its own definition declares, and it runs sandboxed server-side anyway).
@@ -65,13 +77,18 @@ export function materializeNlGraph(spec: NlGraphSpec, idPrefix = `nl_${Date.now(
     const setInput = (portId: string, value: unknown): boolean => {
       const port = inputs.find((p) => p.id === portId && p.type === "data");
       if (!port) return false;
+      if (port.dataType && port.dataType !== "any" &&
+          (typeof value !== port.dataType || (typeof value === "number" && !Number.isFinite(value)))) {
+        problems.push(`${def.label}: input "${portId}" requires ${port.dataType} — default retained.`);
+        return true;
+      }
       port.value = value;
       return true;
     };
 
     const config: Record<string, unknown> = { ...(def.config ?? {}) };
     for (const [k, v] of Object.entries(n.config ?? {})) {
-      if (k in config) config[k] = v;
+      if (Object.prototype.hasOwnProperty.call(config, k)) config[k] = v;
       // Models routinely put a port's value in config (e.g. Split Text's
       // `delimiter`, which is an input port). Route it rather than dropping
       // it — the intent is unambiguous when the name matches a data port.
@@ -97,8 +114,39 @@ export function materializeNlGraph(spec: NlGraphSpec, idPrefix = `nl_${Date.now(
     });
   }
 
+  // Portal references use proposal ids, just like wires. Resolve after all
+  // nodes exist so consumer-first proposals work without cached values.
+  for (const node of nodes) {
+    if (node.type !== "layerInputNode" || !node.data.config?.sourceNodeId) continue;
+    const proposedSource = String(node.data.config.sourceNodeId);
+    const sourceId = idMap.get(proposedSource);
+    const sourceNode = nodes.find((candidate) => candidate.id === sourceId);
+    if (sourceNode?.type === "layerOutputNode") {
+      node.data.config = { ...node.data.config, sourceNodeId: sourceId };
+    } else {
+      problems.push(`${node.data.label}: portal source "${proposedSource}" is not an export in this proposal.`);
+    }
+  }
+
+  // Inline `wires` are folded into the same edge list the edges array feeds,
+  // so both spellings go through identical endpoint/type validation below.
+  const wireEdges: NonNullable<NlGraphSpec["edges"]> = [];
+  for (const [index, n] of (spec.nodes ?? []).entries()) {
+    if (!acceptedIndices.has(index)) continue;
+    for (const [targetHandle, ref] of Object.entries(n.wires ?? {})) {
+      const dot = String(ref).lastIndexOf(".");
+      if (dot <= 0) continue; // malformed ref — same silent drop as null edges
+      wireEdges.push({
+        source: String(ref).slice(0, dot),
+        sourceHandle: String(ref).slice(dot + 1),
+        target: String(n.id ?? index),
+        targetHandle,
+      });
+    }
+  }
+
   const edges: Edge[] = [];
-  for (const e of spec.edges ?? []) {
+  for (const e of [...wireEdges, ...(spec.edges ?? [])]) {
     // Weak models routinely emit half-null edges; drop them quietly rather
     // than reporting a confusing "endpoint not found" for an obvious non-edge.
     if (!e.source || !e.target || !e.sourceHandle || !e.targetHandle) continue;
@@ -122,8 +170,14 @@ export function materializeNlGraph(spec: NlGraphSpec, idPrefix = `nl_${Date.now(
       problems.push(`Edge ${srcNode.data.label}.${srcPort.id} → ${tgtNode.data.label}.${tgtPort.id}: incompatible socket types — skipped.`);
       continue;
     }
+    if (edges.some((edge) => edge.source === source && edge.sourceHandle === srcPort.id &&
+        edge.target === target && edge.targetHandle === tgtPort.id)) continue;
+    if (tgtPort.type === "data" && edges.some((edge) => edge.target === target && edge.targetHandle === tgtPort.id)) {
+      problems.push(`${tgtNode.data.label}.${tgtPort.id}: multiple data sources — first source retained.`);
+      continue;
+    }
     edges.push({
-      id: `${source}-${target}-${tgtPort.id}`,
+      id: `${source}-${srcPort.id}-${target}-${tgtPort.id}`,
       source: source!,
       sourceHandle: srcPort.id,
       target: target!,

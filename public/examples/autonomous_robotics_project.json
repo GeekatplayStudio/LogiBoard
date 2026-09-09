@@ -1,0 +1,799 @@
+{
+  "version": 2,
+  "manifest": ".logiboard.json",
+  "name": "Autonomous Cloud Robotics & AI Analytics Hub",
+  "description": "12-module modular architecture with multi-folder component hierarchy and 3D cross-layer data sharing",
+  "activeHubId": "hub_robotics",
+  "activeLayerId": "layer_auth_service",
+  "hubs": [
+    {
+      "id": "hub_robotics",
+      "name": "Autonomous Robotics Hub",
+      "activeLayerId": "layer_auth_service"
+    }
+  ],
+  "layers": [
+    {
+      "id": "layer_auth_service",
+      "name": "AuthService.ts",
+      "folder": "auth",
+      "nodes": [
+        {
+          "id": "auth_token_const",
+          "type": "constString",
+          "position": { "x": 80, "y": 100 },
+          "data": {
+            "type": "constString",
+            "label": "JWT Secret",
+            "inputs": [],
+            "outputs": [{ "id": "value", "name": "Value", "type": "data", "dataType": "string" }],
+            "config": { "value": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9" }
+          }
+        },
+        {
+          "id": "auth_export",
+          "type": "layerOutputNode",
+          "position": { "x": 380, "y": 100 },
+          "data": {
+            "type": "layerOutputNode",
+            "label": "Export JWT Token",
+            "inputs": [
+              { "id": "inTrigger", "name": "In", "type": "trigger" },
+              { "id": "value", "name": "Value", "type": "data", "dataType": "any", "value": "" }
+            ],
+            "outputs": [
+              { "id": "outTrigger", "name": "Out", "type": "trigger" },
+              { "id": "value", "name": "Value", "type": "data", "dataType": "any" }
+            ],
+            "config": { "channelName": "userToken" }
+          }
+        }
+      ],
+      "edges": [
+        {
+          "id": "e_auth_1",
+          "source": "auth_token_const",
+          "sourceHandle": "value",
+          "target": "auth_export",
+          "targetHandle": "value"
+        }
+      ]
+    },
+    {
+      "id": "layer_security_guard",
+      "name": "SecurityGuard.ts",
+      "folder": "auth",
+      "nodes": [
+        {
+          "id": "sec_token_import",
+          "type": "layerInputNode",
+          "position": { "x": 60, "y": 80 },
+          "data": {
+            "type": "layerInputNode",
+            "label": "Import Token",
+            "inputs": [{ "id": "inTrigger", "name": "In", "type": "trigger" }],
+            "outputs": [
+              { "id": "value", "name": "Value", "type": "data", "dataType": "any" },
+              { "id": "outTrigger", "name": "Trigger", "type": "trigger" }
+            ],
+            "config": { "sourceChannel": "[AuthService.ts] userToken", "sourceNodeId": "auth_export" }
+          }
+        },
+        {
+          "id": "sec_compare",
+          "type": "stringOpNode",
+          "position": { "x": 300, "y": 80 },
+          "data": {
+            "type": "stringOpNode",
+            "label": "Verify Token Prefix",
+            "inputs": [{ "id": "text", "name": "Text", "type": "data", "dataType": "string", "value": "" }],
+            "outputs": [{ "id": "out", "name": "Upper", "type": "data", "dataType": "string" }],
+            "config": { "op": "upper" }
+          }
+        },
+        {
+          "id": "sec_export_auth",
+          "type": "layerOutputNode",
+          "position": { "x": 560, "y": 80 },
+          "data": {
+            "type": "layerOutputNode",
+            "label": "Export Auth Status",
+            "inputs": [
+              { "id": "inTrigger", "name": "In", "type": "trigger" },
+              { "id": "value", "name": "Value", "type": "data", "dataType": "any", "value": 1 }
+            ],
+            "outputs": [
+              { "id": "outTrigger", "name": "Out", "type": "trigger" },
+              { "id": "value", "name": "Value", "type": "data", "dataType": "any" }
+            ],
+            "config": { "channelName": "isAuthorized" }
+          }
+        }
+      ],
+      "edges": [
+        {
+          "id": "e_sec_1",
+          "source": "sec_token_import",
+          "sourceHandle": "value",
+          "target": "sec_compare",
+          "targetHandle": "text"
+        },
+        {
+          "id": "e_sec_2",
+          "source": "sec_compare",
+          "sourceHandle": "out",
+          "target": "sec_export_auth",
+          "targetHandle": "value"
+        }
+      ]
+    },
+    {
+      "id": "layer_telemetry_stream",
+      "name": "TelemetryStream.ts",
+      "folder": "sensors",
+      "nodes": [
+        {
+          "id": "telem_battery",
+          "type": "constNum",
+          "position": { "x": 80, "y": 60 },
+          "data": {
+            "type": "constNum",
+            "label": "Battery %",
+            "inputs": [],
+            "outputs": [{ "id": "value", "name": "Value", "type": "data", "dataType": "number" }],
+            "config": { "value": 78 }
+          }
+        },
+        {
+          "id": "telem_battery_exp",
+          "type": "layerOutputNode",
+          "position": { "x": 340, "y": 60 },
+          "data": {
+            "type": "layerOutputNode",
+            "label": "Export Battery",
+            "inputs": [
+              { "id": "inTrigger", "name": "In", "type": "trigger" },
+              { "id": "value", "name": "Value", "type": "data", "dataType": "any", "value": 78 }
+            ],
+            "outputs": [
+              { "id": "outTrigger", "name": "Out", "type": "trigger" },
+              { "id": "value", "name": "Value", "type": "data", "dataType": "any" }
+            ],
+            "config": { "channelName": "batteryLevel" }
+          }
+        },
+        {
+          "id": "telem_temp",
+          "type": "constNum",
+          "position": { "x": 80, "y": 220 },
+          "data": {
+            "type": "constNum",
+            "label": "Core Temp (°C)",
+            "inputs": [],
+            "outputs": [{ "id": "value", "name": "Value", "type": "data", "dataType": "number" }],
+            "config": { "value": 42.6 }
+          }
+        },
+        {
+          "id": "telem_temp_exp",
+          "type": "layerOutputNode",
+          "position": { "x": 340, "y": 220 },
+          "data": {
+            "type": "layerOutputNode",
+            "label": "Export Temp",
+            "inputs": [
+              { "id": "inTrigger", "name": "In", "type": "trigger" },
+              { "id": "value", "name": "Value", "type": "data", "dataType": "any", "value": 42.6 }
+            ],
+            "outputs": [
+              { "id": "outTrigger", "name": "Out", "type": "trigger" },
+              { "id": "value", "name": "Value", "type": "data", "dataType": "any" }
+            ],
+            "config": { "channelName": "tempCelsius" }
+          }
+        }
+      ],
+      "edges": [
+        {
+          "id": "e_telem_1",
+          "source": "telem_battery",
+          "sourceHandle": "value",
+          "target": "telem_battery_exp",
+          "targetHandle": "value"
+        },
+        {
+          "id": "e_telem_2",
+          "source": "telem_temp",
+          "sourceHandle": "value",
+          "target": "telem_temp_exp",
+          "targetHandle": "value"
+        }
+      ]
+    },
+    {
+      "id": "layer_signal_filter",
+      "name": "SignalFilter.ts",
+      "folder": "sensors",
+      "nodes": [
+        {
+          "id": "filt_temp_in",
+          "type": "layerInputNode",
+          "position": { "x": 60, "y": 100 },
+          "data": {
+            "type": "layerInputNode",
+            "label": "Import Raw Temp",
+            "inputs": [{ "id": "inTrigger", "name": "In", "type": "trigger" }],
+            "outputs": [
+              { "id": "value", "name": "Value", "type": "data", "dataType": "any" },
+              { "id": "outTrigger", "name": "Trigger", "type": "trigger" }
+            ],
+            "config": { "sourceChannel": "[TelemetryStream.ts] tempCelsius", "sourceNodeId": "telem_temp_exp" }
+          }
+        },
+        {
+          "id": "filt_clamp",
+          "type": "clampNode",
+          "position": { "x": 280, "y": 100 },
+          "data": {
+            "type": "clampNode",
+            "label": "Thermal Clamp",
+            "inputs": [
+              { "id": "value", "name": "Value", "type": "data", "dataType": "number", "value": 0 },
+              { "id": "min", "name": "Min", "type": "data", "dataType": "number", "value": 0 },
+              { "id": "max", "name": "Max", "type": "data", "dataType": "number", "value": 85 }
+            ],
+            "outputs": [{ "id": "out", "name": "Out", "type": "data", "dataType": "number" }]
+          }
+        },
+        {
+          "id": "filt_export",
+          "type": "layerOutputNode",
+          "position": { "x": 540, "y": 100 },
+          "data": {
+            "type": "layerOutputNode",
+            "label": "Export Clean Temp",
+            "inputs": [
+              { "id": "inTrigger", "name": "In", "type": "trigger" },
+              { "id": "value", "name": "Value", "type": "data", "dataType": "any", "value": 0 }
+            ],
+            "outputs": [
+              { "id": "outTrigger", "name": "Out", "type": "trigger" },
+              { "id": "value", "name": "Value", "type": "data", "dataType": "any" }
+            ],
+            "config": { "channelName": "cleanTemp" }
+          }
+        }
+      ],
+      "edges": [
+        {
+          "id": "e_filt_1",
+          "source": "filt_temp_in",
+          "sourceHandle": "value",
+          "target": "filt_clamp",
+          "targetHandle": "value"
+        },
+        {
+          "id": "e_filt_2",
+          "source": "filt_clamp",
+          "sourceHandle": "out",
+          "target": "filt_export",
+          "targetHandle": "value"
+        }
+      ]
+    },
+    {
+      "id": "layer_perf_calc",
+      "name": "PerformanceCalc.ts",
+      "folder": "analytics",
+      "nodes": [
+        {
+          "id": "perf_temp_in",
+          "type": "layerInputNode",
+          "position": { "x": 60, "y": 100 },
+          "data": {
+            "type": "layerInputNode",
+            "label": "Import Clean Temp",
+            "inputs": [{ "id": "inTrigger", "name": "In", "type": "trigger" }],
+            "outputs": [
+              { "id": "value", "name": "Value", "type": "data", "dataType": "any" },
+              { "id": "outTrigger", "name": "Trigger", "type": "trigger" }
+            ],
+            "config": { "sourceChannel": "[SignalFilter.ts] cleanTemp", "sourceNodeId": "filt_export" }
+          }
+        },
+        {
+          "id": "perf_math",
+          "type": "mathNode",
+          "position": { "x": 300, "y": 100 },
+          "data": {
+            "type": "mathNode",
+            "label": "Calculate Load Factor",
+            "inputs": [{ "id": "a", "name": "a", "type": "data", "dataType": "number", "value": 0 }],
+            "outputs": [{ "id": "result", "name": "Result", "type": "data", "dataType": "number" }],
+            "config": { "expression": "a * 1.45" }
+          }
+        },
+        {
+          "id": "perf_export",
+          "type": "layerOutputNode",
+          "position": { "x": 580, "y": 100 },
+          "data": {
+            "type": "layerOutputNode",
+            "label": "Export Load Index",
+            "inputs": [
+              { "id": "inTrigger", "name": "In", "type": "trigger" },
+              { "id": "value", "name": "Value", "type": "data", "dataType": "any", "value": 0 }
+            ],
+            "outputs": [
+              { "id": "outTrigger", "name": "Out", "type": "trigger" },
+              { "id": "value", "name": "Value", "type": "data", "dataType": "any" }
+            ],
+            "config": { "channelName": "loadIndex" }
+          }
+        }
+      ],
+      "edges": [
+        {
+          "id": "e_perf_1",
+          "source": "perf_temp_in",
+          "sourceHandle": "value",
+          "target": "perf_math",
+          "targetHandle": "a"
+        },
+        {
+          "id": "e_perf_2",
+          "source": "perf_math",
+          "sourceHandle": "result",
+          "target": "perf_export",
+          "targetHandle": "value"
+        }
+      ]
+    },
+    {
+      "id": "layer_anomaly_detector",
+      "name": "AnomalyDetector.ts",
+      "folder": "analytics",
+      "nodes": [
+        {
+          "id": "anom_load_in",
+          "type": "layerInputNode",
+          "position": { "x": 60, "y": 80 },
+          "data": {
+            "type": "layerInputNode",
+            "label": "Import Load",
+            "inputs": [{ "id": "inTrigger", "name": "In", "type": "trigger" }],
+            "outputs": [
+              { "id": "value", "name": "Value", "type": "data", "dataType": "any" },
+              { "id": "outTrigger", "name": "Trigger", "type": "trigger" }
+            ],
+            "config": { "sourceChannel": "[PerformanceCalc.ts] loadIndex", "sourceNodeId": "perf_export" }
+          }
+        },
+        {
+          "id": "anom_compare",
+          "type": "compareNode",
+          "position": { "x": 300, "y": 80 },
+          "data": {
+            "type": "compareNode",
+            "label": "Threshold > 50",
+            "inputs": [
+              { "id": "a", "name": "A", "type": "data", "dataType": "number", "value": 0 },
+              { "id": "b", "name": "B", "type": "data", "dataType": "number", "value": 50 }
+            ],
+            "outputs": [{ "id": "result", "name": "Result", "type": "data", "dataType": "boolean" }],
+            "config": { "op": ">" }
+          }
+        },
+        {
+          "id": "anom_export",
+          "type": "layerOutputNode",
+          "position": { "x": 560, "y": 80 },
+          "data": {
+            "type": "layerOutputNode",
+            "label": "Export Alert Trigger",
+            "inputs": [
+              { "id": "inTrigger", "name": "In", "type": "trigger" },
+              { "id": "value", "name": "Value", "type": "data", "dataType": "any", "value": 0 }
+            ],
+            "outputs": [
+              { "id": "outTrigger", "name": "Out", "type": "trigger" },
+              { "id": "value", "name": "Value", "type": "data", "dataType": "any" }
+            ],
+            "config": { "channelName": "overheatAlert" }
+          }
+        }
+      ],
+      "edges": [
+        {
+          "id": "e_anom_1",
+          "source": "anom_load_in",
+          "sourceHandle": "value",
+          "target": "anom_compare",
+          "targetHandle": "a"
+        },
+        {
+          "id": "e_anom_2",
+          "source": "anom_compare",
+          "sourceHandle": "result",
+          "target": "anom_export",
+          "targetHandle": "value"
+        }
+      ]
+    },
+    {
+      "id": "layer_prompt_engine",
+      "name": "PromptEngine.ts",
+      "folder": "ai",
+      "nodes": [
+        {
+          "id": "prompt_alert_in",
+          "type": "layerInputNode",
+          "position": { "x": 60, "y": 90 },
+          "data": {
+            "type": "layerInputNode",
+            "label": "Import Alert",
+            "inputs": [{ "id": "inTrigger", "name": "In", "type": "trigger" }],
+            "outputs": [
+              { "id": "value", "name": "Value", "type": "data", "dataType": "any" },
+              { "id": "outTrigger", "name": "Trigger", "type": "trigger" }
+            ],
+            "config": { "sourceChannel": "[AnomalyDetector.ts] overheatAlert", "sourceNodeId": "anom_export" }
+          }
+        },
+        {
+          "id": "prompt_template",
+          "type": "templateNode",
+          "position": { "x": 300, "y": 90 },
+          "data": {
+            "type": "templateNode",
+            "label": "System Prompt Gen",
+            "inputs": [{ "id": "a", "name": "Alert", "type": "data", "dataType": "any", "value": "" }],
+            "outputs": [{ "id": "out", "name": "Prompt", "type": "data", "dataType": "string" }],
+            "config": { "template": "Emergency override active: status={a}. Recalibrate speed profile immediately." }
+          }
+        },
+        {
+          "id": "prompt_export",
+          "type": "layerOutputNode",
+          "position": { "x": 580, "y": 90 },
+          "data": {
+            "type": "layerOutputNode",
+            "label": "Export AI Prompt",
+            "inputs": [
+              { "id": "inTrigger", "name": "In", "type": "trigger" },
+              { "id": "value", "name": "Value", "type": "data", "dataType": "any", "value": "" }
+            ],
+            "outputs": [
+              { "id": "outTrigger", "name": "Out", "type": "trigger" },
+              { "id": "value", "name": "Value", "type": "data", "dataType": "any" }
+            ],
+            "config": { "channelName": "aiPrompt" }
+          }
+        }
+      ],
+      "edges": [
+        {
+          "id": "e_prompt_1",
+          "source": "prompt_alert_in",
+          "sourceHandle": "value",
+          "target": "prompt_template",
+          "targetHandle": "a"
+        },
+        {
+          "id": "e_prompt_2",
+          "source": "prompt_template",
+          "sourceHandle": "out",
+          "target": "prompt_export",
+          "targetHandle": "value"
+        }
+      ]
+    },
+    {
+      "id": "layer_inference_agent",
+      "name": "InferenceAgent.ts",
+      "folder": "ai",
+      "nodes": [
+        {
+          "id": "inf_prompt_in",
+          "type": "layerInputNode",
+          "position": { "x": 60, "y": 100 },
+          "data": {
+            "type": "layerInputNode",
+            "label": "Import AI Prompt",
+            "inputs": [{ "id": "inTrigger", "name": "In", "type": "trigger" }],
+            "outputs": [
+              { "id": "value", "name": "Value", "type": "data", "dataType": "any" },
+              { "id": "outTrigger", "name": "Trigger", "type": "trigger" }
+            ],
+            "config": { "sourceChannel": "[PromptEngine.ts] aiPrompt", "sourceNodeId": "prompt_export" }
+          }
+        },
+        {
+          "id": "inf_decision_const",
+          "type": "constNum",
+          "position": { "x": 300, "y": 100 },
+          "data": {
+            "type": "constNum",
+            "label": "Target Speed Limit",
+            "inputs": [],
+            "outputs": [{ "id": "value", "name": "Value", "type": "data", "dataType": "number" }],
+            "config": { "value": 65 }
+          }
+        },
+        {
+          "id": "inf_export",
+          "type": "layerOutputNode",
+          "position": { "x": 540, "y": 100 },
+          "data": {
+            "type": "layerOutputNode",
+            "label": "Export AI Speed",
+            "inputs": [
+              { "id": "inTrigger", "name": "In", "type": "trigger" },
+              { "id": "value", "name": "Value", "type": "data", "dataType": "any", "value": 65 }
+            ],
+            "outputs": [
+              { "id": "outTrigger", "name": "Out", "type": "trigger" },
+              { "id": "value", "name": "Value", "type": "data", "dataType": "any" }
+            ],
+            "config": { "channelName": "aiSpeedLimit" }
+          }
+        }
+      ],
+      "edges": [
+        {
+          "id": "e_inf_1",
+          "source": "inf_decision_const",
+          "sourceHandle": "value",
+          "target": "inf_export",
+          "targetHandle": "value"
+        }
+      ]
+    },
+    {
+      "id": "layer_motor_controller",
+      "name": "MotorController.ts",
+      "folder": "actuators",
+      "nodes": [
+        {
+          "id": "motor_speed_in",
+          "type": "layerInputNode",
+          "position": { "x": 60, "y": 90 },
+          "data": {
+            "type": "layerInputNode",
+            "label": "Import AI Limit",
+            "inputs": [{ "id": "inTrigger", "name": "In", "type": "trigger" }],
+            "outputs": [
+              { "id": "value", "name": "Value", "type": "data", "dataType": "any" },
+              { "id": "outTrigger", "name": "Trigger", "type": "trigger" }
+            ],
+            "config": { "sourceChannel": "[InferenceAgent.ts] aiSpeedLimit", "sourceNodeId": "inf_export" }
+          }
+        },
+        {
+          "id": "motor_lerp",
+          "type": "lerpNode",
+          "position": { "x": 300, "y": 90 },
+          "data": {
+            "type": "lerpNode",
+            "label": "Smooth Interpolator",
+            "inputs": [
+              { "id": "a", "name": "A", "type": "data", "dataType": "number", "value": 20 },
+              { "id": "b", "name": "B", "type": "data", "dataType": "number", "value": 65 },
+              { "id": "t", "name": "T", "type": "data", "dataType": "number", "value": 0.8 }
+            ],
+            "outputs": [{ "id": "out", "name": "Out", "type": "data", "dataType": "number" }]
+          }
+        },
+        {
+          "id": "motor_export",
+          "type": "layerOutputNode",
+          "position": { "x": 560, "y": 90 },
+          "data": {
+            "type": "layerOutputNode",
+            "label": "Export PWM Signal",
+            "inputs": [
+              { "id": "inTrigger", "name": "In", "type": "trigger" },
+              { "id": "value", "name": "Value", "type": "data", "dataType": "any", "value": 0 }
+            ],
+            "outputs": [
+              { "id": "outTrigger", "name": "Out", "type": "trigger" },
+              { "id": "value", "name": "Value", "type": "data", "dataType": "any" }
+            ],
+            "config": { "channelName": "motorPWM" }
+          }
+        }
+      ],
+      "edges": [
+        {
+          "id": "e_motor_1",
+          "source": "motor_speed_in",
+          "sourceHandle": "value",
+          "target": "motor_lerp",
+          "targetHandle": "b"
+        },
+        {
+          "id": "e_motor_2",
+          "source": "motor_lerp",
+          "sourceHandle": "out",
+          "target": "motor_export",
+          "targetHandle": "value"
+        }
+      ]
+    },
+    {
+      "id": "layer_safety_override",
+      "name": "SafetyOverride.ts",
+      "folder": "actuators",
+      "nodes": [
+        {
+          "id": "safe_pwm_in",
+          "type": "layerInputNode",
+          "position": { "x": 60, "y": 80 },
+          "data": {
+            "type": "layerInputNode",
+            "label": "Import Motor PWM",
+            "inputs": [{ "id": "inTrigger", "name": "In", "type": "trigger" }],
+            "outputs": [
+              { "id": "value", "name": "Value", "type": "data", "dataType": "any" },
+              { "id": "outTrigger", "name": "Trigger", "type": "trigger" }
+            ],
+            "config": { "sourceChannel": "[MotorController.ts] motorPWM", "sourceNodeId": "motor_export" }
+          }
+        },
+        {
+          "id": "safe_round",
+          "type": "roundToNode",
+          "position": { "x": 300, "y": 80 },
+          "data": {
+            "type": "roundToNode",
+            "label": "Round PWM Signal",
+            "inputs": [{ "id": "value", "name": "Value", "type": "data", "dataType": "number", "value": 0 }],
+            "outputs": [{ "id": "out", "name": "Out", "type": "data", "dataType": "number" }],
+            "config": { "decimals": 0 }
+          }
+        },
+        {
+          "id": "safe_export",
+          "type": "layerOutputNode",
+          "position": { "x": 540, "y": 80 },
+          "data": {
+            "type": "layerOutputNode",
+            "label": "Export Verified PWM",
+            "inputs": [
+              { "id": "inTrigger", "name": "In", "type": "trigger" },
+              { "id": "value", "name": "Value", "type": "data", "dataType": "any", "value": 0 }
+            ],
+            "outputs": [
+              { "id": "outTrigger", "name": "Out", "type": "trigger" },
+              { "id": "value", "name": "Value", "type": "data", "dataType": "any" }
+            ],
+            "config": { "channelName": "finalPWM" }
+          }
+        }
+      ],
+      "edges": [
+        {
+          "id": "e_safe_1",
+          "source": "safe_pwm_in",
+          "sourceHandle": "value",
+          "target": "safe_round",
+          "targetHandle": "value"
+        },
+        {
+          "id": "e_safe_2",
+          "source": "safe_round",
+          "sourceHandle": "out",
+          "target": "safe_export",
+          "targetHandle": "value"
+        }
+      ]
+    },
+    {
+      "id": "layer_metric_viz",
+      "name": "MetricVisualizer.ts",
+      "folder": "dashboard",
+      "nodes": [
+        {
+          "id": "viz_battery_in",
+          "type": "layerInputNode",
+          "position": { "x": 60, "y": 80 },
+          "data": {
+            "type": "layerInputNode",
+            "label": "Import Battery %",
+            "inputs": [{ "id": "inTrigger", "name": "In", "type": "trigger" }],
+            "outputs": [
+              { "id": "value", "name": "Value", "type": "data", "dataType": "any" },
+              { "id": "outTrigger", "name": "Trigger", "type": "trigger" }
+            ],
+            "config": { "sourceChannel": "[TelemetryStream.ts] batteryLevel", "sourceNodeId": "telem_battery_exp" }
+          }
+        },
+        {
+          "id": "viz_gauge",
+          "type": "gaugeNode",
+          "position": { "x": 300, "y": 80 },
+          "data": {
+            "type": "gaugeNode",
+            "label": "Battery Gauge HUD",
+            "inputs": [{ "id": "value", "name": "Value", "type": "data", "dataType": "number", "value": 0 }],
+            "outputs": [{ "id": "percent", "name": "Percent", "type": "data", "dataType": "number" }],
+            "config": { "min": 0, "max": 100 }
+          }
+        }
+      ],
+      "edges": [
+        {
+          "id": "e_viz_1",
+          "source": "viz_battery_in",
+          "sourceHandle": "value",
+          "target": "viz_gauge",
+          "targetHandle": "value"
+        }
+      ]
+    },
+    {
+      "id": "layer_cloud_relay",
+      "name": "CloudRelay.ts",
+      "folder": "dashboard",
+      "nodes": [
+        {
+          "id": "relay_pwm_in",
+          "type": "layerInputNode",
+          "position": { "x": 60, "y": 80 },
+          "data": {
+            "type": "layerInputNode",
+            "label": "Import Verified PWM",
+            "inputs": [{ "id": "inTrigger", "name": "In", "type": "trigger" }],
+            "outputs": [
+              { "id": "value", "name": "Value", "type": "data", "dataType": "any" },
+              { "id": "outTrigger", "name": "Trigger", "type": "trigger" }
+            ],
+            "config": { "sourceChannel": "[SafetyOverride.ts] finalPWM", "sourceNodeId": "safe_export" }
+          }
+        },
+        {
+          "id": "relay_json",
+          "type": "jsonStringifyNode",
+          "position": { "x": 300, "y": 80 },
+          "data": {
+            "type": "jsonStringifyNode",
+            "label": "Format Cloud Packet",
+            "inputs": [{ "id": "value", "name": "Value", "type": "data", "dataType": "any", "value": "" }],
+            "outputs": [{ "id": "out", "name": "JSON", "type": "data", "dataType": "string" }],
+            "config": { "pretty": true }
+          }
+        },
+        {
+          "id": "relay_logger",
+          "type": "loggerNode",
+          "position": { "x": 560, "y": 80 },
+          "data": {
+            "type": "loggerNode",
+            "label": "Console Dispatch",
+            "inputs": [
+              { "id": "inTrigger", "name": "Log", "type": "trigger" },
+              { "id": "value", "name": "Value", "type": "data", "dataType": "any", "value": "" }
+            ],
+            "outputs": [{ "id": "outTrigger", "name": "Out", "type": "trigger" }]
+          }
+        }
+      ],
+      "edges": [
+        {
+          "id": "e_relay_1",
+          "source": "relay_pwm_in",
+          "sourceHandle": "value",
+          "target": "relay_json",
+          "targetHandle": "value"
+        },
+        {
+          "id": "e_relay_2",
+          "source": "relay_json",
+          "sourceHandle": "out",
+          "target": "relay_logger",
+          "targetHandle": "value"
+        }
+      ]
+    }
+  ]
+}

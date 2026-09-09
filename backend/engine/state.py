@@ -18,6 +18,9 @@ class GraphState(TypedDict):
     next_ports: Dict[str, List[str]]
 
 ACTIVE_TYPES = {
+    "contractStubNode",
+    "layerInputNode",
+    "layerOutputNode",
     "triggerInput",
     "delayNode",
     "counterNode",

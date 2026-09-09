@@ -1,7 +1,7 @@
 import { StoreApi } from "zustand";
-import { Edge, Node } from "@xyflow/react";
-import { NodeData } from "@/types/nodes";
-import { computeNodeOutputs } from "@/lib/execution-helpers";
+import { Edge } from "@xyflow/react";
+import { federatedTriggerContext } from "./federated-trigger-context";
+import { evaluateDimensions } from "./dimension-evaluation";
 import { resolveTriggerFire } from "@/lib/trigger-bridge";
 import { getPortColor } from "@/lib/node-styles";
 import { edgeValueLabel, idleEdgeStyle, litEdgeStyle } from "@/lib/edge-styles";
@@ -9,8 +9,6 @@ import { toast } from "sonner";
 import { NodeEditorState } from "./types";
 import {
   applyComputedOutputs,
-  combineDimensionValues,
-  resolveNodeInputs,
 } from "./graph-helpers";
 import { runTriggerLogic } from "./trigger-logic";
 import { breakpointGate, nodeLabelOf, pauseGate } from "./run-all-helpers";
@@ -28,14 +26,15 @@ async function runSerializedTrigger(key: string, task: () => Promise<void>) {
   const current = new Promise<void>((resolve) => {
     release = resolve;
   });
-  pendingTriggerRuns.set(key, previous.then(() => current, () => current));
+  const tail = previous.then(() => current, () => current);
+  pendingTriggerRuns.set(key, tail);
 
   await previous;
   try {
     await task();
   } finally {
     release?.();
-    if (pendingTriggerRuns.get(key) === current) {
+    if (pendingTriggerRuns.get(key) === tail) {
       pendingTriggerRuns.delete(key);
     }
   }
@@ -136,7 +135,7 @@ async function fireTriggerEdge(
   }
 }
 
-export const createExecutionSlice = (set: Setter, get: Getter) => ({
+export const createExecutionSlice = (set: Setter, get: Getter, triggerPath: ReadonlySet<string> = new Set()) => ({
   dataTriggerState: {} as Record<string, boolean>,
   isPaused: false,
   stepRequested: false,
@@ -180,81 +179,23 @@ export const createExecutionSlice = (set: Setter, get: Getter) => ({
     const node = nodes.find((n) => n.id === nodeId);
     if (!node) return;
 
-    const sharedId = node.data.config?.isMultiDimensional ? node.data.config?.sharedId : null;
-
-    let outputs: Record<string, any> = {};
-    let executionState: "idle" | "error" = "idle";
-    let errorMessage: string | undefined = undefined;
-
-    if (sharedId) {
-      // Multi-dimensional node: gather this node's instance from every dimension
-      // (the active layer's instance comes from live state, others from `layers`).
-      const instances = layers
-        .map((l) => {
-          if (l.id === activeLayerId) {
-            const instance = nodes.find((n) => n.data.config?.sharedId === sharedId);
-            return instance ? { nodeList: nodes, edgeList: edges, instance } : null;
-          }
-          const instance = l.nodes.find((n) => n.data.config?.sharedId === sharedId);
-          return instance ? { nodeList: l.nodes, edgeList: l.edges, instance } : null;
-        })
-        .filter((x): x is { nodeList: Node<NodeData>[]; edgeList: Edge[]; instance: Node<NodeData> } => !!x);
-
-      // Combine each input port's value across every dimension's instance —
-      // this is the "process as multiple inputs" step (sum numbers, OR booleans, etc.)
-      const combinedInputs: Record<string, any> = {};
-      for (const inputDef of node.data.inputs) {
-        if (inputDef.type === "trigger") continue;
-        const values = instances.map(({ instance, nodeList, edgeList }) =>
-          resolveNodeInputs(instance, nodeList, edgeList)[inputDef.id]
-        );
-        combinedInputs[inputDef.id] = combineDimensionValues(values);
-      }
-
-      try {
-        outputs = computeNodeOutputs(node.type || "", combinedInputs, node.data.config || {});
-      } catch (err: any) {
-        executionState = "error";
-        errorMessage = err.message || "Evaluation error";
-        logEvent("error", "exec", `Evaluate failed: ${node.data.label}`, errorMessage);
-      }
-
-      // Broadcast the single combined output onto every dimension's instance.
-      set((state) => ({
-        nodes: state.nodes.map((n) =>
-          n.data.config?.sharedId === sharedId
-            ? applyComputedOutputs(n, outputs, executionState, errorMessage)
-            : n
-        ),
-        layers: state.layers.map((l) => {
-          if (l.id === activeLayerId) return l;
-          return {
-            ...l,
-            nodes: l.nodes.map((n) =>
-              n.data.config?.sharedId === sharedId
-                ? applyComputedOutputs(n, outputs, executionState, errorMessage)
-                : n
-            ),
-          };
-        }),
-      }));
-    } else {
-      const inputs = resolveNodeInputs(node, nodes, edges);
-
-      try {
-        outputs = computeNodeOutputs(node.type || "", inputs, node.data.config || {});
-      } catch (err: any) {
-        executionState = "error";
-        errorMessage = err.message || "Evaluation error";
-        logEvent("error", "exec", `Evaluate failed: ${node.data.label}`, errorMessage);
-      }
-
-      set((state) => ({
-        nodes: state.nodes.map((n) =>
-          n.id === nodeId ? applyComputedOutputs(n, outputs, executionState, errorMessage) : n
-        ),
-      }));
+    let outputs: Record<string, unknown> = {};
+    const liveLayers = layers.map((layer) => layer.id === activeLayerId ? { ...layer, nodes, edges } : layer);
+    const evaluator = evaluateDimensions(liveLayers);
+    const errors = new Map<string, string>();
+    // An unfinished node in another layer must not prevent valid branches from
+    // updating. Each dependent node receives its own error instead of stale data.
+    for (const layer of liveLayers) for (const candidate of layer.nodes) {
+      try { evaluator.evaluate(candidate.id); }
+      catch (error) { errors.set(candidate.id, error instanceof Error ? error.message : "Evaluation error"); }
     }
+    outputs = evaluator.results.get(nodeId) ?? {};
+    set((state) => {
+      const patch = (list: typeof nodes) => list.map((candidate) => applyComputedOutputs(
+        candidate, evaluator.results.get(candidate.id) ?? {}, errors.has(candidate.id) ? "error" : "idle", errors.get(candidate.id)));
+      return { nodes: patch(state.nodes), layers: liveLayers.map((layer) => ({ ...layer, nodes: patch(layer.nodes) })) };
+    });
+    if (errors.has(nodeId)) logEvent("error", "exec", `Evaluate failed: ${node.data.label}`, errors.get(nodeId));
 
     // Light up outgoing data edges with the value that just flowed — both the
     // color AND a value pill (previously only the backend runAll path showed
@@ -264,7 +205,7 @@ export const createExecutionSlice = (set: Setter, get: Getter) => ({
         if (e.source !== nodeId) return e;
         const sourcePort = node.data.outputs.find((o) => o.id === e.sourceHandle);
         if (!sourcePort || sourcePort.type !== "data") return e;
-        const hasValue = executionState !== "error" && outputs[e.sourceHandle ?? ""] !== undefined;
+        const hasValue = outputs[e.sourceHandle ?? ""] !== undefined;
         const portColor = getPortColor("data", sourcePort.dataType);
         return {
           ...e,
@@ -278,17 +219,18 @@ export const createExecutionSlice = (set: Setter, get: Getter) => ({
     // this data wire lands on a trigger port (a hybrid data→trigger
     // connection), fire it once on a rising edge (false/0 -> true/1) instead
     // of recursing into a plain re-evaluate.
-    const downstreamEdges = edges.filter((e) => e.source === nodeId);
+    const allNodes = liveLayers.flatMap((layer) => layer.nodes);
+    const downstreamEdges = liveLayers.flatMap((layer) => layer.edges);
     for (const edge of downstreamEdges) {
-      const sourcePort = node.data.outputs.find((o) => o.id === edge.sourceHandle);
+      const sourcePort = allNodes.find((source) => source.id === edge.source)?.data.outputs.find((o) => o.id === edge.sourceHandle);
       if (!sourcePort || sourcePort.type !== "data") continue;
 
-      const targetNode = nodes.find((n) => n.id === edge.target);
+      const targetNode = allNodes.find((n) => n.id === edge.target);
       const targetPort = targetNode?.data.inputs.find((i) => i.id === edge.targetHandle);
 
       if (targetPort?.type === "trigger") {
         const key = `${edge.target}:${edge.targetHandle}`;
-        const isOn = resolveTriggerFire(outputs[edge.sourceHandle ?? ""]);
+        const isOn = resolveTriggerFire(evaluator.results.get(edge.source)?.[edge.sourceHandle ?? ""]);
         const wasOn = get().dataTriggerState[key] ?? false;
         if (isOn !== wasOn) {
           set((state) => ({ dataTriggerState: { ...state.dataTriggerState, [key]: isOn } }));
@@ -297,7 +239,7 @@ export const createExecutionSlice = (set: Setter, get: Getter) => ({
           void get().fireTriggerInput(edge.target, edge.targetHandle || "");
         }
       } else {
-        get().evaluateNode(edge.target);
+        // All data descendants were refreshed by the dimension evaluator.
       }
     }
   },
@@ -307,11 +249,33 @@ export const createExecutionSlice = (set: Setter, get: Getter) => ({
   // downstream chain runs to completion before the next starts. This used to
   // use edges.find() — singular — so wiring one trigger to two nodes silently
   // ran only the first (e.g. two Random generators, only one firing).
-  triggerNode: async (nodeId: string, outputPortId: string) => {
+  triggerNode: async (nodeId: string, outputPortId: string): Promise<void> => {
+    const visit = `${nodeId}:${outputPortId}`;
+    if (triggerPath.has(visit)) throw new Error(`Trigger dependency cycle at ${visit}`);
+    const nextPath = new Set(triggerPath).add(visit);
     await runSerializedTrigger(`trigger:${nodeId}`, async () => {
-      const fanOut = get().edges.filter(
+      const context = federatedTriggerContext(get, set);
+      const scopedGet: Getter = () => ({ ...context.get(),
+        evaluateNode: (id: string) => createExecutionSlice(context.set, scopedGet).evaluateNode(id),
+        triggerNode: (id: string, port: string) => createExecutionSlice(context.set, scopedGet, nextPath).triggerNode(id, port) });
+      const fanOut = scopedGet().edges.filter(
         (e) => e.source === nodeId && e.sourceHandle === outputPortId
       );
+      const source = scopedGet().nodes.find((candidate) => candidate.id === nodeId);
+      if (source?.type === "layerOutputNode" && outputPortId === "outTrigger") {
+        const sourceLayer = get().layers.find((layer) => layer.id === get().activeLayerId
+          ? get().nodes.some((n) => n.id === nodeId) : layer.nodes.some((n) => n.id === nodeId));
+        for (const imported of scopedGet().nodes.filter((n) => n.type === "layerInputNode")) {
+          const config = imported.data.config ?? {};
+          const channel = source.data.config?.channelName;
+          const matches = config.sourceNodeId ? config.sourceNodeId === nodeId
+            : channel && [channel, `[${sourceLayer?.name}] ${channel}`].includes(config.sourceChannel);
+          if (matches && (!config.sourceLayerId || config.sourceLayerId === sourceLayer?.id)) {
+            fanOut.push({ id: `portal:${imported.id}`, source: nodeId, target: imported.id,
+              sourceHandle: "outTrigger", targetHandle: "inTrigger" });
+          }
+        }
+      }
       if (fanOut.length > 1) {
         logEvent(
           "debug",
@@ -320,7 +284,7 @@ export const createExecutionSlice = (set: Setter, get: Getter) => ({
         );
       }
       for (const edge of fanOut) {
-        await fireTriggerEdge(get, set, nodeId, outputPortId, edge);
+        await fireTriggerEdge(scopedGet, context.set, nodeId, outputPortId, edge);
       }
     });
   },
@@ -333,26 +297,29 @@ export const createExecutionSlice = (set: Setter, get: Getter) => ({
   // evaluateNode's own data-edge styling).
   fireTriggerInput: async (nodeId: string, portId: string) => {
     await runSerializedTrigger(`trigger:${nodeId}`, async () => {
-      if (!get().nodes.some((n) => n.id === nodeId)) return;
+      const context = federatedTriggerContext(get, set);
+      const scopedGet: Getter = () => ({ ...context.get(), evaluateNode: (id: string) =>
+        createExecutionSlice(context.set, scopedGet).evaluateNode(id) });
+      if (!scopedGet().nodes.some((n) => n.id === nodeId)) return;
 
       logEvent("debug", "exec", `Rising edge fired: ${nodeLabelOf(get, nodeId)}.${portId}`);
 
       // Breakpoints apply to data-driven trigger fires too, not just wired ones.
-      await breakpointGate(get, set, nodeId);
+      await breakpointGate(scopedGet, context.set, nodeId);
 
-      set((state) => ({
+      context.set((state) => ({
         nodes: state.nodes.map((n) =>
           n.id === nodeId ? { ...n, data: { ...n.data, executionState: "running" as const } } : n
         ),
       }));
 
-      const { nextTriggerPort, status, errorMsg } = await runTriggerLogic(get, set, nodeId, portId);
+      const { nextTriggerPort, status, errorMsg } = await runTriggerLogic(scopedGet, context.set, nodeId, portId);
 
       if (status === "error") {
         logEvent("error", "exec", `Trigger failed: ${nodeLabelOf(get, nodeId)}`, errorMsg);
       }
 
-      set((state) => ({
+      context.set((state) => ({
         nodes: state.nodes.map((n) =>
           n.id === nodeId
             ? {
@@ -368,10 +335,10 @@ export const createExecutionSlice = (set: Setter, get: Getter) => ({
         ),
       }));
 
-      get().evaluateNode(nodeId);
+      scopedGet().evaluateNode(nodeId);
 
       if (nextTriggerPort && status === "success") {
-        await get().triggerNode(nodeId, nextTriggerPort);
+        await scopedGet().triggerNode(nodeId, nextTriggerPort);
       }
     });
   },

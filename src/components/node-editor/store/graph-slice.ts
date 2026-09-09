@@ -291,6 +291,19 @@ export const createGraphSlice = (set: Setter, get: Getter) => ({
     logEvent("info", "graph", `Pasted ${pastedNodes.length} node(s), ${pastedEdges.length} edge(s)`);
   },
 
+  selectAllNodes: () => {
+    set((state) => ({
+      nodes: state.nodes.map((n) => ({ ...n, selected: true })),
+    }));
+    toast.success("Selected all nodes");
+  },
+
+  deselectAllNodes: () => {
+    set((state) => ({
+      nodes: state.nodes.map((n) => ({ ...n, selected: false })),
+    }));
+  },
+
   clearBoard: () => {
     const { nodes, edges } = get();
     // Breakpoints reference node ids that are all gone now.
@@ -300,20 +313,13 @@ export const createGraphSlice = (set: Setter, get: Getter) => ({
   },
 
   updateNodeConfig: (id: string, newConfig: Record<string, any>) => {
-    set((state) => ({
-      nodes: state.nodes.map((n) => {
-        if (n.id === id) {
-          return {
-            ...n,
-            data: {
-              ...n.data,
-              config: { ...n.data.config, ...newConfig },
-            },
-          };
-        }
-        return n;
-      }),
-    }));
+    const sharedId = get().nodes.find((node) => node.id === id)?.data.config?.sharedId;
+    set((state) => {
+      const patch = (list: typeof state.nodes) => list.map((node) =>
+        node.id === id || (sharedId && node.data.config?.sharedId === sharedId)
+          ? { ...node, data: { ...node.data, config: { ...node.data.config, ...newConfig } } } : node);
+      return { nodes: patch(state.nodes), layers: state.layers.map((layer) => ({ ...layer, nodes: patch(layer.nodes) })) };
+    });
 
     // Re-evaluate node and its descendants
     setTimeout(() => {

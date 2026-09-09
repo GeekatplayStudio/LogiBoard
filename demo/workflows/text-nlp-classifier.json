@@ -1,0 +1,96 @@
+{
+  "version": 1,
+  "name": "NLP Text Classifier & Keyword Extractor",
+  "description": "Tokenizes text stream, converts to lowercase, counts frequency of terms, extracts summary statistics, and outputs a formatted JSON record.",
+  "nodes": [
+    {
+      "id": "nlp_input",
+      "type": "textAreaInput",
+      "position": { "x": 80, "y": 80 },
+      "data": {
+        "label": "Incoming Article",
+        "type": "textAreaInput",
+        "inputs": [],
+        "outputs": [{ "id": "value", "name": "Value", "type": "data", "dataType": "string" }],
+        "config": { "value": "AI models process data. Neural networks learn features from data. AI models scale." },
+        "executionState": "idle"
+      }
+    },
+    {
+      "id": "nlp_lower",
+      "type": "stringOpNode",
+      "position": { "x": 380, "y": 80 },
+      "data": {
+        "label": "Lowercase Normalizer",
+        "type": "stringOpNode",
+        "inputs": [
+          { "id": "text", "name": "Text", "type": "data", "dataType": "string", "value": "" }
+        ],
+        "outputs": [{ "id": "out", "name": "Out", "type": "data" }],
+        "config": { "op": "lowercase" },
+        "executionState": "idle"
+      }
+    },
+    {
+      "id": "nlp_split",
+      "type": "splitTextNode",
+      "position": { "x": 680, "y": 80 },
+      "data": {
+        "label": "Tokenize Words",
+        "type": "splitTextNode",
+        "inputs": [
+          { "id": "text", "name": "Text", "type": "data", "dataType": "string", "value": "" }
+        ],
+        "outputs": [
+          { "id": "list", "name": "List", "type": "data" },
+          { "id": "count", "name": "Count", "type": "data", "dataType": "number" }
+        ],
+        "config": { "mode": "whitespace" },
+        "executionState": "idle"
+      }
+    },
+    {
+      "id": "nlp_freq",
+      "type": "listFrequencyNode",
+      "position": { "x": 980, "y": 80 },
+      "data": {
+        "label": "Frequency Ranker",
+        "type": "listFrequencyNode",
+        "inputs": [
+          { "id": "list", "name": "List", "type": "data", "value": [] }
+        ],
+        "outputs": [
+          { "id": "values", "name": "Values", "type": "data" },
+          { "id": "counts", "name": "Counts", "type": "data" },
+          { "id": "report", "name": "Report", "type": "data", "dataType": "string" },
+          { "id": "unique", "name": "Unique", "type": "data", "dataType": "number" }
+        ],
+        "config": { "caseSensitive": false, "minCount": 1, "topN": 5 },
+        "executionState": "idle"
+      }
+    },
+    {
+      "id": "nlp_tpl",
+      "type": "templateNode",
+      "position": { "x": 1280, "y": 80 },
+      "data": {
+        "label": "Summary Block",
+        "type": "templateNode",
+        "inputs": [
+          { "id": "a", "name": "A", "type": "data", "value": "" },
+          { "id": "b", "name": "B", "type": "data", "value": "" }
+        ],
+        "outputs": [{ "id": "out", "name": "Out", "type": "data", "dataType": "string" }],
+        "config": { "template": "Total Words: {a} | Unique Terms: {b}" },
+        "executionState": "idle"
+      }
+    }
+  ],
+  "edges": [
+    { "id": "e_nlp_1", "source": "nlp_input", "sourceHandle": "value", "target": "nlp_lower", "targetHandle": "text" },
+    { "id": "e_nlp_2", "source": "nlp_lower", "sourceHandle": "out", "target": "nlp_split", "targetHandle": "text" },
+    { "id": "e_nlp_3", "source": "nlp_split", "sourceHandle": "list", "target": "nlp_freq", "targetHandle": "list" },
+    { "id": "e_nlp_4", "source": "nlp_split", "sourceHandle": "count", "target": "nlp_tpl", "targetHandle": "a" },
+    { "id": "e_nlp_5", "source": "nlp_freq", "sourceHandle": "unique", "target": "nlp_tpl", "targetHandle": "b" }
+  ]
+}

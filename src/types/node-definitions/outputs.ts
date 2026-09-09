@@ -60,4 +60,19 @@ export const OUTPUT_NODES: Record<string, NodeDefinition> = {
     outputs: [{ id: "percent", name: "Percent", type: "data", dataType: "number" }],
     config: { min: 0, max: 100 },
   },
+  layerOutputNode: {
+    type: "layerOutputNode",
+    label: "Layer Export Portal",
+    category: "Outputs",
+    description: "Exports data or trigger signals from this dimension to be imported by other layers.",
+    inputs: [
+      { id: "inTrigger", name: "In", type: "trigger" },
+      { id: "value", name: "Value", type: "data", dataType: "any", value: 0 },
+    ],
+    outputs: [
+      { id: "outTrigger", name: "Out", type: "trigger" },
+      { id: "value", name: "Value", type: "data", dataType: "any" },
+    ],
+    config: { channelName: "sharedOutput" },
+  },
 };

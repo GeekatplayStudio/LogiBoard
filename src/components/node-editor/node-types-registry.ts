@@ -79,6 +79,8 @@ export const nodeTypes = {
   sequenceNode: CustomNode,
   valueListNode: CustomNode,
   gaugeNode: CustomNode,
+  layerOutputNode: CustomNode,
+  layerInputNode: CustomNode,
   wifiScan: CustomNode,
   wifiConnect: CustomNode,
   bleScan: CustomNode,

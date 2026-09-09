@@ -223,6 +223,15 @@ export default function CodePanel() {
           </div>
         </div>
       )}
+      {/* Breadcrumbs line */}
+      <div className="h-6 shrink-0 flex items-center gap-1.5 px-3 border-b border-zinc-900/80 bg-zinc-900/30 text-[10px] text-zinc-500 font-mono select-none">
+        <span className="text-zinc-400">Flow</span>
+        <span>/</span>
+        <span className="text-amber-400/90">Dimension Alpha</span>
+        <span>/</span>
+        <span className="text-zinc-300 capitalize">{target}</span>
+      </div>
+
       <div className="h-10 shrink-0 flex items-center gap-2 px-2.5 border-b border-zinc-900">
         <Code2 className={`w-3.5 h-3.5 shrink-0 ${editing ? "text-amber-400" : "text-emerald-400"}`} />
         <Select
@@ -255,8 +264,8 @@ export default function CodePanel() {
                 className="h-7 max-w-[110px] text-[10px] bg-zinc-900/60 border border-zinc-800 rounded px-1 text-zinc-300 focus:outline-none focus:border-amber-700/60 cursor-pointer"
                 title="Which local Ollama model analyzes the code. Larger coder models map logic far more faithfully."
               >
-                {models.map((m) => (
-                  <option key={m} value={m}>
+                {models.filter(Boolean).map((m, idx) => (
+                  <option key={`code-model-${m}-${idx}`} value={m}>
                     {m}
                   </option>
                 ))}

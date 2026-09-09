@@ -1,6 +1,7 @@
 import { StoreApi } from "zustand";
 import { toast } from "sonner";
 import { logEvent } from "@/lib/debug-log";
+import { addRecentFile } from "@/lib/recent-files";
 import { NodeEditorState } from "./types";
 import { syncHubs } from "./graph-helpers";
 
@@ -8,37 +9,84 @@ type Setter = StoreApi<NodeEditorState>["setState"];
 type Getter = StoreApi<NodeEditorState>["getState"];
 
 export const createPersistenceSlice = (set: Setter, get: Getter) => ({
-  saveToFile: () => {
+  getSerializedFlow: () => {
     const state = get();
     const { liveLayers, hubs } = syncHubs(state);
 
-    const filePayload = JSON.stringify({
-      version: 2,
-      activeHubId: state.activeHubId,
-      hubs,
-      // Legacy fields so older builds can still open the active hub
-      activeLayerId: state.activeLayerId,
-      layers: liveLayers,
-    }, null, 2);
+    return JSON.stringify(
+      {
+        version: 2,
+        activeHubId: state.activeHubId,
+        hubs,
+        // Legacy fields so older builds can still open the active hub
+        activeLayerId: state.activeLayerId,
+        layers: liveLayers,
+      },
+      null,
+      2
+    );
+  },
+
+  saveToFile: () => {
+    const state = get();
+    const filePayload = state.getSerializedFlow();
+    const fileName = `logitensor_flow_${Date.now()}.json`;
 
     const blob = new Blob([filePayload], { type: "application/json" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
-    link.download = `logitensor_layers_${Date.now()}.json`;
+    link.download = fileName;
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
-    toast.success("All dimensions saved successfully");
+    URL.revokeObjectURL(url);
+
+    addRecentFile(fileName, filePayload);
+    toast.success("Algorithm saved successfully");
     logEvent(
       "success",
       "io",
       `Saved ${link.download}`,
-      `${hubs.length} hub(s), ${liveLayers.length} dimension(s), ${state.nodes.length} node(s), ${state.edges.length} edge(s)`
+      `${state.hubs.length} hub(s), ${state.layers.length} dimension(s), ${state.nodes.length} node(s), ${state.edges.length} edge(s)`
     );
   },
 
-  loadFromFile: (jsonContent: string) => {
+  saveAsToFile: (customFilename?: string) => {
+    const state = get();
+    const defaultName = customFilename || `logitensor_algorithm_${Date.now()}.json`;
+    const name = defaultName.endsWith(".json") ? defaultName : `${defaultName}.json`;
+    const filePayload = state.getSerializedFlow();
+
+    const blob = new Blob([filePayload], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = name;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+
+    addRecentFile(name, filePayload);
+    toast.success(`Saved algorithm as "${name}"`);
+    logEvent("success", "io", `Saved As: ${name}`);
+  },
+
+  copyFlowJson: async () => {
+    const state = get();
+    const payload = state.getSerializedFlow();
+    try {
+      await navigator.clipboard.writeText(payload);
+      toast.success("Flow JSON copied to clipboard");
+      return true;
+    } catch {
+      toast.error("Failed to copy flow JSON to clipboard");
+      return false;
+    }
+  },
+
+  loadFromFile: (jsonContent: string, fileName?: string) => {
     try {
       const data = JSON.parse(jsonContent);
       if (data.hubs && Array.isArray(data.hubs) && data.hubs.length > 0) {
@@ -66,20 +114,20 @@ export const createPersistenceSlice = (set: Setter, get: Getter) => ({
           layers: data.layers,
           activeLayerId: active,
           nodes: activeLayer?.nodes || [],
-          edges: activeLayer?.edges || []
+          edges: activeLayer?.edges || [],
         });
       } else {
         // Fallback loading format (legacy single layer)
         const nodes = data.nodes || [];
         const edges = data.edges || [];
-        const layers = [{ id: "layer_default", name: "Dimension Alpha", nodes, edges }];
+        const layers = [{ id: "layer_default", name: data.name || "Dimension Alpha", nodes, edges }];
         set({
           hubs: [{ id: "hub_default", name: "Hub Prime", layers, activeLayerId: "layer_default" }],
           activeHubId: "hub_default",
           layers,
           activeLayerId: "layer_default",
           nodes,
-          edges
+          edges,
         });
       }
 
@@ -89,7 +137,15 @@ export const createPersistenceSlice = (set: Setter, get: Getter) => ({
           get().evaluateNode(n.id);
         }
       }, 50);
+
       const loaded = get();
+      const derivedName = fileName || data.name || `Flow (${loaded.nodes.length} nodes)`;
+      addRecentFile(derivedName, jsonContent, {
+        nodeCount: loaded.nodes.length,
+        edgeCount: loaded.edges.length,
+        layerCount: loaded.layers.length,
+      });
+
       toast.success("Algorithm loaded successfully");
       logEvent(
         "success",

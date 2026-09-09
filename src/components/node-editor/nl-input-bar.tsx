@@ -1,47 +1,51 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { Sparkles, Loader2, Replace, ListPlus } from "lucide-react";
+import { Sparkles, Loader2, Replace, ListPlus, Settings, Cpu, Globe, Key } from "lucide-react";
 import { toast } from "sonner";
 import { useNodeEditorStore } from "./use-node-editor-store";
+import { useSettingsStore, type LlmProviderId } from "./store/settings-store";
 import { buildNodeSchema, materializeNlGraph } from "@/lib/nl-apply";
 import { logEvent, type LogLevel } from "@/lib/debug-log";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
 
-// Natural-language flow builder bar (sits above the workspace). Sends the
-// sentence + the node-type catalog to the local Ollama via the backend,
-// validates the proposal in nl-apply.ts, and applies it to the board — with
-// every step narrated into the bottom terminal so a bad build is diagnosable.
 export default function NlInputBar() {
   const [prompt, setPrompt] = useState("");
   const [busy, setBusy] = useState(false);
-  // replace = start a fresh board from the request; add = extend current one
   const [mode, setMode] = useState<"replace" | "add">("replace");
   const [models, setModels] = useState<string[]>([]);
   const [model, setModel] = useState("");
 
-  // Discover installed Ollama models so the picker defaults to the most
-  // capable one rather than a hardcoded name that may not be installed.
+  const activeProvider = useSettingsStore((s) => s.activeProvider);
+  const providerModel = useSettingsStore((s) => s[s.activeProvider].model);
+  const setIsSettingsOpen = useSettingsStore((s) => s.setIsSettingsOpen);
+
   useEffect(() => {
     let cancelled = false;
     fetch(`${API_URL}/models`)
       .then((r) => r.json())
       .then((d) => {
         if (cancelled) return;
-        setModels(d.models ?? []);
-        setModel(d.default ?? "");
+        if (activeProvider === "ollama") {
+          setModels(d.models ?? []);
+          setModel(providerModel || d.default || "");
+        } else {
+          const provMeta = (d.providers ?? []).find((p: { id: string }) => p.id === activeProvider);
+          if (provMeta) {
+            setModels(provMeta.models ?? []);
+            setModel(providerModel || provMeta.defaultModel || "");
+          }
+        }
       })
       .catch(() => {
-        /* offline backend is reported when Build is pressed */
+        /* offline backend reported on build */
       });
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [activeProvider, providerModel]);
 
-  // Narrates the build into the bottom terminal, alongside every other
-  // subsystem's output.
   const say = (level: LogLevel, label: string, detail?: string) =>
     logEvent(level, "ai", label, detail);
 
@@ -51,15 +55,23 @@ export default function NlInputBar() {
     setBusy(true);
 
     try {
+      const creds = useSettingsStore.getState().getActiveCredentials();
       const schema = buildNodeSchema();
-      say("info", `Using model: ${model || "auto (most capable installed)"}`);
+      say("info", `Using provider: ${activeProvider} (model: ${model || creds.model || "auto"})`);
       say("info", `Sending request with catalog of ${schema.length} node types`, text);
 
       const started = Date.now();
       const res = await fetch(`${API_URL}/nl-build`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ prompt: text, schema, model }),
+        body: JSON.stringify({
+          prompt: text,
+          schema,
+          model: model || creds.model,
+          provider: activeProvider,
+          api_key: creds.apiKey,
+          base_url: creds.baseUrl,
+        }),
       });
       const data = await res.json();
 
@@ -92,8 +104,6 @@ export default function NlInputBar() {
       } else {
         useNodeEditorStore.setState((s) => ({ nodes: [...s.nodes, ...nodes], edges: [...s.edges, ...edges] }));
       }
-      // Same post-load pass loadFromFile does: evaluate everything once so
-      // ports/edges show live values immediately.
       setTimeout(() => {
         for (const n of useNodeEditorStore.getState().nodes) store.evaluateNode(n.id);
       }, 50);
@@ -110,51 +120,73 @@ export default function NlInputBar() {
     }
   };
 
+  const getProviderIcon = (p: LlmProviderId) => {
+    if (p === "gemini") return <Sparkles className="w-3.5 h-3.5 text-amber-400" />;
+    if (p === "openai") return <Globe className="w-3.5 h-3.5 text-cyan-400" />;
+    if (p === "anthropic") return <Key className="w-3.5 h-3.5 text-purple-400" />;
+    return <Cpu className="w-3.5 h-3.5 text-emerald-400" />;
+  };
+
   return (
     <div className="h-9 shrink-0 border-b border-zinc-900 bg-zinc-950 flex items-center gap-1.5 px-3">
-        <Sparkles className="w-4 h-4 text-amber-400 shrink-0" />
-        <input
-          type="text"
-          value={prompt}
-          onChange={(e) => setPrompt(e.target.value)}
-          onKeyDown={(e) => e.key === "Enter" && build()}
+      <div className="flex items-center gap-1">
+        {getProviderIcon(activeProvider)}
+        <span className="text-[10px] font-bold text-zinc-400 uppercase">{activeProvider}</span>
+      </div>
+
+      <input
+        type="text"
+        value={prompt}
+        onChange={(e) => setPrompt(e.target.value)}
+        onKeyDown={(e) => e.key === "Enter" && build()}
+        disabled={busy}
+        placeholder='Describe a flow, e.g. "compare a random number to 50 and log whether it is higher"'
+        className="flex-1 h-6 text-[11px] bg-zinc-900/60 border border-zinc-800 rounded px-2 text-zinc-200 placeholder:text-zinc-600 focus:outline-none focus:border-amber-700/60"
+      />
+
+      {models.length > 0 ? (
+        <select
+          value={model}
+          onChange={(e) => setModel(e.target.value)}
           disabled={busy}
-          placeholder='Describe a flow, e.g. "compare a random number to 50 and log whether it is higher"'
-          className="flex-1 h-6 text-[11px] bg-zinc-900/60 border border-zinc-800 rounded px-2 text-zinc-200 placeholder:text-zinc-600 focus:outline-none focus:border-amber-700/60"
-        />
-
-        {models.length > 0 && (
-          <select
-            value={model}
-            onChange={(e) => setModel(e.target.value)}
-            disabled={busy}
-            className="h-6 max-w-[130px] text-[10px] bg-zinc-900/60 border border-zinc-800 rounded px-1 text-zinc-300 focus:outline-none focus:border-amber-700/60 cursor-pointer"
-            title="Which local Ollama model builds the graph. Larger coder/reasoning models follow the wiring rules far more reliably."
-          >
-            {models.map((m) => (
-              <option key={m} value={m}>
-                {m}
-              </option>
-            ))}
-          </select>
-        )}
-
-        <button
-          onClick={() => setMode(mode === "replace" ? "add" : "replace")}
-          className="p-1.5 rounded text-zinc-500 hover:text-zinc-200 hover:bg-zinc-800 transition cursor-pointer"
-          title={mode === "replace" ? "Mode: replace board (click to switch to add)" : "Mode: add to board (click to switch to replace)"}
+          className="h-6 max-w-[130px] text-[10px] bg-zinc-900/60 border border-zinc-800 rounded px-1 text-zinc-300 focus:outline-none focus:border-amber-700/60 cursor-pointer"
+          title={`Active model for ${activeProvider}`}
         >
-          {mode === "replace" ? <Replace className="w-3.5 h-3.5" /> : <ListPlus className="w-3.5 h-3.5" />}
-        </button>
-        <button
-          onClick={build}
-          disabled={busy || !prompt.trim()}
-          className="h-6 px-2.5 rounded bg-gradient-to-r from-amber-500 to-orange-500 text-zinc-950 text-[10px] font-black uppercase tracking-wider disabled:opacity-40 hover:from-amber-400 hover:to-orange-400 transition cursor-pointer flex items-center gap-1"
-          title="Build the described flow with the local LLM (Ollama)"
-        >
-          {busy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5" />}
-          Build
-        </button>
+          {models.filter(Boolean).map((m, idx) => (
+            <option key={`nl-model-${m}-${idx}`} value={m}>
+              {m}
+            </option>
+          ))}
+        </select>
+      ) : (
+        <span className="text-[10px] text-zinc-500 font-mono">{providerModel || "auto"}</span>
+      )}
+
+      <button
+        onClick={() => setIsSettingsOpen(true)}
+        className="p-1 rounded text-zinc-500 hover:text-zinc-300 hover:bg-zinc-800 transition"
+        title="Open LLM Provider & API Key Settings"
+      >
+        <Settings className="w-3.5 h-3.5" />
+      </button>
+
+      <button
+        onClick={() => setMode(mode === "replace" ? "add" : "replace")}
+        className="p-1.5 rounded text-zinc-500 hover:text-zinc-200 hover:bg-zinc-800 transition cursor-pointer"
+        title={mode === "replace" ? "Mode: replace board (click to switch to add)" : "Mode: add to board (click to switch to replace)"}
+      >
+        {mode === "replace" ? <Replace className="w-3.5 h-3.5" /> : <ListPlus className="w-3.5 h-3.5" />}
+      </button>
+
+      <button
+        onClick={build}
+        disabled={busy || !prompt.trim()}
+        className="h-6 px-2.5 rounded bg-gradient-to-r from-amber-500 to-orange-500 text-zinc-950 text-[10px] font-black uppercase tracking-wider disabled:opacity-40 hover:from-amber-400 hover:to-orange-400 transition cursor-pointer flex items-center gap-1"
+        title={`Build flow with ${activeProvider}`}
+      >
+        {busy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5" />}
+        Build
+      </button>
     </div>
   );
 }

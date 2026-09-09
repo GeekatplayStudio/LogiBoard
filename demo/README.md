@@ -17,13 +17,21 @@ exactly the kind of logic that is safer to modify visually than in text.
 |---|---|
 | [`access-control.ts`](./paste-in/access-control.ts) | OAuth-style access check: token freshness with a retry loop, a role-tier switch, a scope-walking loop, a risk score accumulated in four places, and a four-level nested final verdict. |
 | [`signal-triage.ts`](./paste-in/signal-triage.ts) | ESP32 fleet health: grades a list of RSSI readings (strong/weak/dead) in a loop + switch, tracks three counters and the worst reading, then folds BLE device presence into a fleet verdict. |
+| [`temperature-alert.cpp`](./paste-in/temperature-alert.cpp) | C++ industrial thermostat & alert controller: threshold comparisons, loop pulse warnings, overheat event counter, and stream output. |
+| [`data-pipeline.py`](./paste-in/data-pipeline.py) | Python data processing pipeline: string tokenization, numeric list statistics (sum, average, max), template summary interpolation, and JSON output. |
+| [`retry-backoff.ts`](./paste-in/retry-backoff.ts) | TypeScript async exponential backoff controller: async timing delays, retry attempt counters, and connection status logging. |
+| [`rate-limiter.go`](./paste-in/rate-limiter.go) | Go rate limiting & batch processor: token accumulation, capacity utilization percentage math, and conditional traffic throttling. |
+| [`device-controller.ino`](./paste-in/device-controller.ino) | Arduino C/C++ hardware sensing loop: analog reading remapping, threshold detection, and USB serial telemetry logging. |
 
 After the graph builds, the verification report (terminal at the bottom)
 shows the wiring audit and per-node dry-run; the **shield** button re-runs it
 any time, and the **flask** button generates a test file for the board.
 
-Tip: pick a large coder model (e.g. `qwen2.5-coder:32b`) in the dropdown next
-to Build Logic — small chat models produce much rougher graphs.
+Tip: the model dropdown matters — pick the largest model that FITS your
+GPU's memory. A model that spills into system RAM (e.g. a 32b on a 24 GB
+card) takes 15+ minutes instead of ~2; small chat models are fast but produce
+rough, half-wired graphs. The backend's auto choice already prefers a
+measured good fit.
 
 ## `workflows/` — boards to load directly
 
@@ -33,6 +41,10 @@ ships pre-verified (0 errors, 0 warnings).
 
 | File | What it shows |
 |---|---|
+| [`extremely-complex-omniverse-pipeline.json`](./workflows/extremely-complex-omniverse-pipeline.json) | 16-node multi-domain production flow: raw sensors, calibration math, clamping, overheat comparisons, for loops, stateful counters, telemetry tokenization, list deduplication, neural synapses, and event loggers. |
+| [`smart-home-thermostat.json`](./workflows/smart-home-thermostat.json) | Smart HVAC thermostat regulator: room vs target setpoint delta calculation, hysteresis threshold comparison, heating demand branching, cycle counting, and event logging. |
+| [`text-nlp-classifier.json`](./workflows/text-nlp-classifier.json) | NLP text classifier & keyword extractor: lowercase normalization, whitespace tokenization, top-N frequency ranking, and summary block formatting. |
+| [`neural-signal-processor.json`](./workflows/neural-signal-processor.json) | Neural sensory processing: multi-channel sensory feeds, synaptic scaling weights, winner-take-all max selection, and output threshold neuron firing. |
 | [`wifi-ble-signal-monitor.json`](./workflows/wifi-ble-signal-monitor.json) | Scan WiFi → scan BLE → join the `esp32video` AP → RSSI to a 0–100 Gauge, quality branch (OK log vs weak-signal counter). Simulated on canvas; the same graph compiles to real `WiFi.scanNetworks()` / `WiFi.begin()` calls when sent to a board from the Device Lab. |
 | [`digit-recognizer.json`](./workflows/digit-recognizer.json) | TensorFlow-style mini classifier from the AI Model nodes: 8×8 Image Input Grid → Dense(16, relu) → Dense(10, sigmoid) → Output Layer winner → text readout. Click the grid node, upload photos of different digits/letters, fire the trigger, compare winners. |
 | [`image-preview-pipeline.json`](./workflows/image-preview-pipeline.json) | Image → features pipeline: 16×16 grid preview (drop in a webcam still) → Conv1D → Dense → winner index on a Gauge. A live webcam capture node is on the roadmap; today the grid node previews any uploaded frame. |

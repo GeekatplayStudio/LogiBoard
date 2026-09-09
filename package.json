@@ -11,7 +11,11 @@
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "setup": "node scripts/setup.js"
+    "docs:index": "node scripts/audit/export-node-docs.cjs && python -m backend.node_knowledge --build",
+    "docs:search": "python -m backend.node_knowledge --query",
+    "setup": "node scripts/setup.js",
+    "build:installer": "node scripts/build-standalone-installer.js",
+    "package": "node scripts/build-standalone-installer.js"
   },
   "dependencies": {
     "@base-ui/react": "^1.7.0",

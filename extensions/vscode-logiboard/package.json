@@ -1,0 +1,54 @@
+{
+  "name": "vscode-logiboard",
+  "displayName": "LogiBoard Visual Algorithm Studio",
+  "description": "Visualize code, data flow, and dependencies as interactive logical blocks in LogiBoard.",
+  "version": "0.1.0",
+  "publisher": "geekatplay",
+  "engines": {
+    "vscode": "^1.80.0"
+  },
+  "categories": [
+    "Programming Languages",
+    "Visualization",
+    "Testing"
+  ],
+  "main": "./out/extension.js",
+  "activationEvents": [
+    "onCommand:logiboard.analyzeFile"
+  ],
+  "contributes": {
+    "commands": [
+      {
+        "command": "logiboard.analyzeFile",
+        "title": "Analyze in LogiBoard",
+        "category": "LogiBoard"
+      }
+    ],
+    "menus": {
+      "editor/context": [
+        {
+          "command": "logiboard.analyzeFile",
+          "group": "navigation@100"
+        }
+      ],
+      "explorer/context": [
+        {
+          "command": "logiboard.analyzeFile",
+          "group": "navigation@100"
+        }
+      ]
+    },
+    "keybindings": [
+      {
+        "command": "logiboard.analyzeFile",
+        "key": "ctrl+shift+l",
+        "mac": "cmd+shift+l",
+        "when": "editorTextFocus"
+      }
+    ]
+  },
+  "scripts": {
+    "compile": "tsc -p ./",
+    "watch": "tsc -watch -p ./"
+  }
+}

@@ -227,6 +227,24 @@ export function stepInto(ctx: EmitCtx, node: GraphNode, inPort: string, seen: Se
       out.push(...chainFrom(ctx, node, "outTrigger", seen));
       break;
     }
+    case "contractStubNode": {
+      const v = stateVar(ctx, node, "response");
+      const mock = JSON.stringify(cfg.mockOutput ?? { status: 200, data: "Mocked response" });
+      emit(p.assign(v, mock));
+      out.push(...chainFrom(ctx, node, "outTrigger", seen));
+      break;
+    }
+    case "layerOutputNode": {
+      const ch = cfg.channelName || "sharedOutput";
+      const clean = ch.replace(/[^a-zA-Z0-9_]/g, "_");
+      emit(p.comment(`Export channel ${clean}`));
+      out.push(...chainFrom(ctx, node, "outTrigger", seen));
+      break;
+    }
+    case "layerInputNode": {
+      out.push(...chainFrom(ctx, node, "outTrigger", seen));
+      break;
+    }
     default: {
       // Device Lab connectivity nodes (see chains-device.ts).
       const device = deviceStepInto(ctx, node, inPort, seen);

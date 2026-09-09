@@ -65,4 +65,16 @@ export const INPUT_NODES: Record<string, NodeDefinition> = {
       { id: "formatted", name: "Formatted", type: "data", dataType: "string" },
     ],
   },
+  layerInputNode: {
+    type: "layerInputNode",
+    label: "Layer Import Portal",
+    category: "Inputs",
+    description: "Imports shared data or trigger signals from another dimension workspace.",
+    inputs: [{ id: "inTrigger", name: "In", type: "trigger" }],
+    outputs: [
+      { id: "value", name: "Value", type: "data", dataType: "any" },
+      { id: "outTrigger", name: "Trigger", type: "trigger" },
+    ],
+    config: { sourceLayerId: "", sourceNodeId: "", sourceChannel: "" },
+  },
 };

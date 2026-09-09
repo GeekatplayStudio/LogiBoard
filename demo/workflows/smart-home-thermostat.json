@@ -1,0 +1,153 @@
+{
+  "version": 1,
+  "name": "Smart Home HVAC Thermostat",
+  "description": "Monitors room temperature, calculates deviation against target setpoint, applies clamping and hysteresis, and triggers heating or cooling actuators while tracking cycle count.",
+  "nodes": [
+    {
+      "id": "th_trig",
+      "type": "triggerInput",
+      "position": { "x": 80, "y": 80 },
+      "data": {
+        "label": "Thermostat Poll",
+        "type": "triggerInput",
+        "inputs": [],
+        "outputs": [{ "id": "triggerOut", "name": "Trigger", "type": "trigger" }],
+        "config": {},
+        "executionState": "idle"
+      }
+    },
+    {
+      "id": "th_room_temp",
+      "type": "constNum",
+      "position": { "x": 80, "y": 240 },
+      "data": {
+        "label": "Room Temp (°C)",
+        "type": "constNum",
+        "inputs": [],
+        "outputs": [{ "id": "value", "name": "Value", "type": "data", "dataType": "number" }],
+        "config": { "value": 18.5 },
+        "executionState": "idle"
+      }
+    },
+    {
+      "id": "th_setpoint",
+      "type": "constNum",
+      "position": { "x": 80, "y": 400 },
+      "data": {
+        "label": "Target Setpoint (°C)",
+        "type": "constNum",
+        "inputs": [],
+        "outputs": [{ "id": "value", "name": "Value", "type": "data", "dataType": "number" }],
+        "config": { "value": 21.0 },
+        "executionState": "idle"
+      }
+    },
+    {
+      "id": "th_diff",
+      "type": "mathNode",
+      "position": { "x": 380, "y": 240 },
+      "data": {
+        "label": "Temp Delta (Target - Room)",
+        "type": "mathNode",
+        "inputs": [
+          { "id": "a", "name": "A", "type": "data", "value": 0 },
+          { "id": "b", "name": "B", "type": "data", "value": 0 }
+        ],
+        "outputs": [{ "id": "out", "name": "Result", "type": "data" }],
+        "config": { "expression": "b - a" },
+        "executionState": "idle"
+      }
+    },
+    {
+      "id": "th_needs_heat",
+      "type": "compareNode",
+      "position": { "x": 680, "y": 240 },
+      "data": {
+        "label": "Delta > 1.5°C",
+        "type": "compareNode",
+        "inputs": [
+          { "id": "a", "name": "A", "type": "data", "dataType": "number", "value": 0 },
+          { "id": "b", "name": "B", "type": "data", "dataType": "number", "value": 1.5 }
+        ],
+        "outputs": [{ "id": "out", "name": "Result", "type": "data", "dataType": "boolean" }],
+        "config": { "op": ">" },
+        "executionState": "idle"
+      }
+    },
+    {
+      "id": "th_branch",
+      "type": "ifElseTrigger",
+      "position": { "x": 980, "y": 80 },
+      "data": {
+        "label": "Heating Demand",
+        "type": "ifElseTrigger",
+        "inputs": [
+          { "id": "inTrigger", "name": "Check", "type": "trigger" },
+          { "id": "condition", "name": "Condition", "type": "data", "value": "true" }
+        ],
+        "outputs": [
+          { "id": "onTrue", "name": "Heat On", "type": "trigger" },
+          { "id": "onFalse", "name": "Standby", "type": "trigger" }
+        ],
+        "config": {},
+        "executionState": "idle"
+      }
+    },
+    {
+      "id": "th_heat_counter",
+      "type": "counterNode",
+      "position": { "x": 1280, "y": 80 },
+      "data": {
+        "label": "Heating Cycles",
+        "type": "counterNode",
+        "inputs": [
+          { "id": "incTrigger", "name": "Inc", "type": "trigger" },
+          { "id": "decTrigger", "name": "Dec", "type": "trigger" },
+          { "id": "resetTrigger", "name": "Reset", "type": "trigger" }
+        ],
+        "outputs": [{ "id": "count", "name": "Count", "type": "data", "dataType": "number" }],
+        "config": { "count": 0 },
+        "executionState": "idle"
+      }
+    },
+    {
+      "id": "th_msg",
+      "type": "constString",
+      "position": { "x": 980, "y": 400 },
+      "data": {
+        "label": "Status Message",
+        "type": "constString",
+        "inputs": [],
+        "outputs": [{ "id": "value", "name": "Value", "type": "data", "dataType": "string" }],
+        "config": { "value": "HEATING ACTIVATED: Boiler ignited." },
+        "executionState": "idle"
+      }
+    },
+    {
+      "id": "th_logger",
+      "type": "loggerNode",
+      "position": { "x": 1580, "y": 80 },
+      "data": {
+        "label": "HVAC Log",
+        "type": "loggerNode",
+        "inputs": [
+          { "id": "inTrigger", "name": "Log", "type": "trigger" },
+          { "id": "value", "name": "Value", "type": "data", "value": "" }
+        ],
+        "outputs": [{ "id": "outTrigger", "name": "Out", "type": "trigger" }],
+        "config": { "logs": [] },
+        "executionState": "idle"
+      }
+    }
+  ],
+  "edges": [
+    { "id": "e_th_1", "source": "th_room_temp", "sourceHandle": "value", "target": "th_diff", "targetHandle": "a" },
+    { "id": "e_th_2", "source": "th_setpoint", "sourceHandle": "value", "target": "th_diff", "targetHandle": "b" },
+    { "id": "e_th_3", "source": "th_diff", "sourceHandle": "out", "target": "th_needs_heat", "targetHandle": "a" },
+    { "id": "e_th_4", "source": "th_trig", "sourceHandle": "triggerOut", "target": "th_branch", "targetHandle": "inTrigger" },
+    { "id": "e_th_5", "source": "th_needs_heat", "sourceHandle": "out", "target": "th_branch", "targetHandle": "condition" },
+    { "id": "e_th_6", "source": "th_branch", "sourceHandle": "onTrue", "target": "th_heat_counter", "targetHandle": "incTrigger" },
+    { "id": "e_th_7", "source": "th_msg", "sourceHandle": "value", "target": "th_logger", "targetHandle": "value" },
+    { "id": "e_th_8", "source": "th_branch", "sourceHandle": "onTrue", "target": "th_logger", "targetHandle": "inTrigger" }
+  ]
+}

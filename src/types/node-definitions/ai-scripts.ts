@@ -55,4 +55,23 @@ export const AI_SCRIPT_NODES: Record<string, NodeDefinition> = {
       model: "llava",
     },
   },
+  contractStubNode: {
+    type: "contractStubNode",
+    label: "External Contract Stub",
+    category: "AI & Scripts",
+    description: "Represents an external 3rd-party library dependency or remote service call with configurable mock responses.",
+    inputs: [
+      { id: "inTrigger", name: "Call", type: "trigger" },
+      { id: "args", name: "Arguments", type: "data", dataType: "any" },
+    ],
+    outputs: [
+      { id: "outTrigger", name: "Return", type: "trigger" },
+      { id: "response", name: "Response", type: "data", dataType: "any" },
+    ],
+    config: {
+      library: "external",
+      contractName: "call",
+      mockOutput: { status: 200, data: "Mocked response" },
+    },
+  },
 };

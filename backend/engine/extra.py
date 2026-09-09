@@ -178,6 +178,8 @@ EXTRA_COMPUTE = {
     "regexMatchNode": _regex_match,
     "valueListNode": _value_list,
     "gaugeNode": _gauge,
+    "layerOutputNode": lambda inputs, _config: {"value": inputs.get("value")},
+    "layerInputNode": lambda _inputs, config: {"value": config.get("lastImportedValue", config.get("value", 0))},
 }
 
 # Enabled-bypass primary ports; merged into helpers.BYPASS_PORTS.

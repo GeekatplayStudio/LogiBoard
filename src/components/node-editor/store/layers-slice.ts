@@ -21,13 +21,36 @@ export const createLayersSlice = (set: Setter, get: Getter) => ({
     }));
   },
 
-  addLayer: () => {
+  setLayerFolder: (id: string, folder: string) => {
+    set((state) => ({
+      layers: state.layers.map((l) => (l.id === id ? { ...l, folder } : l)),
+    }));
+  },
+
+  reorderLayers: (newLayers: Layer[]) => {
+    set({ layers: newLayers });
+  },
+
+  addLayer: (folder?: string, customName?: string) => {
     const id = uniqueId("layer");
     const count = get().layers.length + 1;
-    const name = `Dimension ${String.fromCharCode(64 + count)}`; // Dimension B, C, etc.
-    const newLayer: Layer = { id, name, nodes: [], edges: [] };
+    const name = customName || `Dimension ${String.fromCharCode(64 + count)}`;
+    const state = get();
+    const shared = new Map<string, Node<NodeData>>();
+    for (const layer of state.layers) {
+      for (const node of layer.id === state.activeLayerId ? state.nodes : layer.nodes) {
+        if (node.data.config?.isMultiDimensional && node.data.config.sharedId) {
+          shared.set(node.data.config.sharedId, node);
+        }
+      }
+    }
+    const instances = [...shared.values()].map((node) => ({
+      ...structuredClone(node), id: uniqueId(`${node.type}_dim`), selected: false,
+      data: { ...structuredClone(node.data), config: { ...node.data.config, isMultiDimOrigin: false } },
+    }));
+    const newLayer: Layer = { id, name, folder: folder || "", nodes: instances, edges: [] };
     set((state) => ({ layers: [...state.layers, newLayer] }));
-    toast.success(`Created ${name}`);
+    toast.success(`Created component: ${name}`);
     logEvent("info", "graph", `Dimension created: ${name}`, `id: ${id}`);
   },
 
@@ -44,6 +67,7 @@ export const createLayersSlice = (set: Setter, get: Getter) => ({
     const newLayer: Layer = {
       id: uniqueId("layer"),
       name: `${sourceLayer.name} Copy`,
+      folder: sourceLayer.folder || "",
       nodes: cloned.nodes,
       edges: cloned.edges,
     };

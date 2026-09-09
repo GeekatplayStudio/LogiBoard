@@ -152,6 +152,19 @@ export const EXTRA_COMPUTE: Record<string, Compute> = {
     const pct = ((toNum(inputs.value) - lo) / (hi - lo)) * 100;
     return { percent: Math.min(100, Math.max(0, pct)) };
   },
+
+  contractStubNode: (_inputs, config) => {
+    const mock = config.mockOutput ?? { status: 200, data: "ok" };
+    return { response: mock };
+  },
+
+  layerOutputNode: (inputs) => {
+    return { value: inputs.value };
+  },
+
+  layerInputNode: (_inputs, config) => {
+    return { value: Object.hasOwn(config, "lastImportedValue") ? config.lastImportedValue : config.value ?? 0 };
+  },
 };
 
 /** Enabled-bypass primary ports for the pure nodes above. */

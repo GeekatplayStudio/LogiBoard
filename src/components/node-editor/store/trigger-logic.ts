@@ -2,6 +2,7 @@ import { StoreApi } from "zustand";
 import { handleTriggerOperation, resolveConditionFlag } from "@/lib/execution-helpers";
 import { toast } from "sonner";
 import { NodeEditorState } from "./types";
+import { combineDimensionValues, resolveNodeInputs } from "./graph-helpers";
 
 /**
  * Executes a single trigger-driven step on `targetNodeId`/`targetPortId`:
@@ -43,6 +44,15 @@ export async function runTriggerLogic(
         inputs[input.id] = sourcePort ? sourcePort.value : input.value;
       } else {
         inputs[input.id] = input.value;
+      }
+    }
+    const sharedId = currentTargetNode.data.config?.isMultiDimensional
+      ? currentTargetNode.data.config.sharedId : undefined;
+    if (sharedId) {
+      const instances = currentNodes.filter((node) => node.data.config?.sharedId === sharedId);
+      const resolved = instances.map((node) => resolveNodeInputs(node, currentNodes, edges));
+      for (const port of currentTargetNode.data.inputs.filter((port) => port.type === "data")) {
+        inputs[port.id] = combineDimensionValues(resolved.map((values) => values[port.id]));
       }
     }
 
@@ -104,19 +114,11 @@ export async function runTriggerLogic(
       nextTriggerPort = triggerRes.nextTriggerPort;
 
       if (triggerRes.updatedConfig) {
+        const sharedId = currentTargetNode.data.config?.sharedId;
         set((state) => ({
-          nodes: state.nodes.map((n) => {
-            if (n.id === targetNodeId) {
-              return {
-                ...n,
-                data: {
-                  ...n.data,
-                  config: triggerRes.updatedConfig,
-                },
-              };
-            }
-            return n;
-          }),
+          nodes: state.nodes.map((node) => node.id === targetNodeId || (sharedId && node.data.config?.sharedId === sharedId)
+            ? { ...node, data: { ...node.data, config: { ...triggerRes.updatedConfig,
+              isMultiDimOrigin: node.data.config?.isMultiDimOrigin, originLayerId: node.data.config?.originLayerId } } } : node),
         }));
       }
 

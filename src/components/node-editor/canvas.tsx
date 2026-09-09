@@ -18,9 +18,17 @@ import { useFileDrop } from "./use-file-drop";
 import { useNodeEditorStore } from "./use-node-editor-store";
 import { nodeTypes } from "./node-types-registry";
 import RadialMenu from "./radial-menu";
+import SmartWireDrop from "./smart-wire-drop";
+import CanvasFinder from "./canvas-finder";
 import { MUTED_COLORS } from "@/lib/node-styles";
 
-function FlowCanvas() {
+function FlowCanvas({
+  isFinderOpen,
+  onCloseFinder,
+}: {
+  isFinderOpen?: boolean;
+  onCloseFinder?: () => void;
+}) {
   const nodes = useNodeEditorStore((state) => state.nodes);
   const edges = useNodeEditorStore((state) => state.edges);
   const onNodesChange = useNodeEditorStore((state) => state.onNodesChange);
@@ -143,6 +151,39 @@ function FlowCanvas() {
     strokeDasharray: "4,4",
   };
 
+  const [smartDrop, setSmartDrop] = useState<import("./smart-wire-drop").WireDropState | null>(null);
+  const connectingRef = React.useRef<{ nodeId: string | null; handleId: string | null }>({
+    nodeId: null,
+    handleId: null,
+  });
+
+  const onConnectStart = useCallback((_: any, params: any) => {
+    connectingRef.current = {
+      nodeId: params.nodeId,
+      handleId: params.handleId,
+    };
+  }, []);
+
+  const onConnectEnd = useCallback(
+    (event: any) => {
+      const target = event.target as HTMLElement;
+      const targetIsPane = target?.classList?.contains("react-flow__pane") || target?.tagName === "svg";
+      if (targetIsPane && connectingRef.current.nodeId && connectingRef.current.handleId) {
+        const clientX = event.clientX ?? event.changedTouches?.[0]?.clientX ?? 0;
+        const clientY = event.clientY ?? event.changedTouches?.[0]?.clientY ?? 0;
+        const flowPosition = screenToFlowPosition({ x: clientX, y: clientY });
+        setSmartDrop({
+          sourceNodeId: connectingRef.current.nodeId,
+          sourceHandleId: connectingRef.current.handleId,
+          position: { x: clientX, y: clientY },
+          flowPosition,
+        });
+      }
+      connectingRef.current = { nodeId: null, handleId: null };
+    },
+    [screenToFlowPosition]
+  );
+
   return (
     <div
       className="flex-1 h-full relative"
@@ -156,6 +197,8 @@ function FlowCanvas() {
         onNodesChange={onNodesChange}
         onEdgesChange={onEdgesChange}
         onConnect={onConnect}
+        onConnectStart={onConnectStart}
+        onConnectEnd={onConnectEnd}
         nodeTypes={nodeTypes}
         onPaneContextMenu={onPaneContextMenu}
         deleteKeyCode={null}
@@ -208,14 +251,31 @@ function FlowCanvas() {
         y={radialMenu.y}
         onClose={closeRadialMenu}
       />
+
+      {/* Smart Wire Drop IntelliSense Menu */}
+      {smartDrop && (
+        <SmartWireDrop
+          dropState={smartDrop}
+          onClose={() => setSmartDrop(null)}
+        />
+      )}
+
+      {/* Canvas Quick Find (Ctrl+F) */}
+      <CanvasFinder isOpen={isFinderOpen ?? false} onClose={onCloseFinder ?? (() => {})} />
     </div>
   );
 }
 
-export default function Canvas() {
+export default function Canvas({
+  isFinderOpen,
+  onCloseFinder,
+}: {
+  isFinderOpen?: boolean;
+  onCloseFinder?: () => void;
+}) {
   return (
     <ReactFlowProvider>
-      <FlowCanvas />
+      <FlowCanvas isFinderOpen={isFinderOpen} onCloseFinder={onCloseFinder} />
     </ReactFlowProvider>
   );
 }

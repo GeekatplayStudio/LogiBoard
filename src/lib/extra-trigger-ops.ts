@@ -20,6 +20,8 @@ const SEQUENCE_PORTS = ["out1", "out2", "out3"];
  * updatedConfig; the Python engine only reflects whatever config holds.
  */
 export const EXTRA_TRIGGER_OPS: Record<string, TriggerOp> = {
+  contractStubNode: () => ({ nextTriggerPort: "outTrigger" }),
+
   toggleNode: (_inputs, config, port) => ({
     nextTriggerPort: "outTrigger",
     updatedConfig: { ...config, state: port === "resetTrigger" ? false : !config.state },

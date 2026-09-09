@@ -26,8 +26,11 @@ export function scanForDevice(timeoutMs = 10000): Promise<Device> {
     manager.startDeviceScan([SERVICE_UUID], null, (error, device) => {
       if (error || device) {
         clearTimeout(timer);
-        manager.stopDeviceScan();
-        error ? reject(error) : resolve(device!);
+        if (error) {
+          reject(error);
+        } else {
+          resolve(device!);
+        }
       }
     });
   });

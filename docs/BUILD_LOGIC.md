@@ -5,6 +5,8 @@ rebuilds it as a detailed, verified node flow on the canvas — using the
 existing node library, with every node's logic dry-run before it lands, and
 optionally a runnable test file for the whole board.
 
+Before using this guide, see the [node audit guide](NODE_AUDIT_USER_GUIDE.md) for the current 82-node contract, cross-layer portal behavior, searchable node index, and verification boundaries.
+
 ## How to use it, step by step
 
 1. **Open edit mode.** In the code panel (right side), click the **pencil**.
@@ -18,8 +20,12 @@ optionally a runnable test file for the whole board.
    the canvas instead of pasted in as text; the canvas itself takes flow
    `.json` drops too.
 3. **Pick options** (toolbar, left of the button):
-   - **Model** — which local Ollama model analyzes the code. Larger coder
-     models (`qwen2.5-coder:32b` etc.) map logic far more faithfully.
+   - **Model** — which local Ollama model analyzes the code. Bigger maps
+     logic more faithfully, but only while it FITS in GPU memory: a model
+     that spills into system RAM runs 10x slower (a 32b on a 24 GB card
+     takes 15+ min per build). The auto default prefers the best measured
+     fit; the terminal log's timing breakdown (load / prompt / generate)
+     shows where a slow build spent its time.
    - **Replace / Add** — start a fresh board, or add the flow alongside the
      existing graph.
 4. **Click Build Logic.** Progress is narrated in the bottom terminal:
@@ -37,7 +43,7 @@ optionally a runnable test file for the whole board.
 
 ```
 pasted code
-   │  POST /nl-build  mode:"code"  (+ node-catalog schema, chosen model)
+   │  POST /nl-build  mode:"code"  (+ live node schema, relevant audited node records, chosen model)
    ▼
 local Ollama proposal  ──  backend/nl_builder.py CODE_SYSTEM_PROMPT
    │
@@ -52,9 +58,19 @@ verifyGraph()          ──  src/lib/graph-verify.ts   (see below)
 canvas (replace or add) + one evaluation pass so wires show live values
 ```
 
-The model only ever *proposes* — it cannot invent ports, inject code, or
+The model only ever *proposes* — it cannot add undeclared ports or bypass
 reach the canvas unvalidated. That is the same trust boundary the
 natural-language builder uses.
+
+The supporting node records come from `docs/node-reference/nodes.sqlite3`, a local sparse TF-IDF/cosine vector index generated from the catalog and production implementations. The complete live schema remains authoritative. Missing, corrupt, or stale indexes are ignored, so retrieval cannot remove node types or override socket contracts. Rebuild it with `npm run docs:index` and search it with `npm run docs:search -- "your query"`.
+
+The proposal format is **node-local wiring**: each node carries its incoming
+connections in a `wires` map (`{"inputPort": "sourceNode.outputPort"}`)
+instead of one big `edges` array at the end. This is deliberate — model
+output that hits the token limit used to lose the entire edges array (nodes
+appeared on the canvas with nothing connected); with wires, every node that
+made it out is already wired. A legacy `edges` array is still accepted and
+validated identically.
 
 ### What the analysis prompt demands
 
@@ -103,7 +119,7 @@ passive node:
 - any other language → a **vitest** file importing `computeNodeOutputs` from
   `@/lib/execution-helpers` (run: `npx vitest run <file>`).
 
-Both engines are parity-locked, so the vectors are identical either way.
+The generated vectors are checked through the corresponding production engine. Focused parity tests cover deterministic node families, but external services, devices, stateful trigger paths, and every possible value are not universally equivalent or certified.
 Nodes that can't be turned into a deterministic test — trigger-driven ones,
 or nodes with random/time-dependent outputs — are listed in a
 "Not covered" footer rather than silently skipped.

@@ -10,11 +10,14 @@ import { logEvent } from "./debug-log";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
 
+import { useSettingsStore } from "@/components/node-editor/store/settings-store";
+
 export interface BuildLogicOptions {
   /** replace the board or add alongside the existing graph */
   mode: "replace" | "add";
-  /** Ollama model name; empty = backend picks the most capable installed */
+  /** model name; empty = provider default */
   model?: string;
+  provider?: string;
 }
 
 export interface BuildLogicOutcome {
@@ -24,6 +27,7 @@ export interface BuildLogicOutcome {
   connectivity: string[];
   verify: VerifyReport;
   model?: string;
+  provider?: string;
 }
 
 /**
@@ -35,20 +39,54 @@ export interface BuildLogicOutcome {
 export async function buildLogicFromCode(code: string, opts: BuildLogicOptions): Promise<BuildLogicOutcome> {
   const say = logEvent;
   const schema = buildNodeSchema();
-  say("info", "ai", `Build Logic: analyzing ${code.split("\n").length} lines of code (model: ${opts.model || "auto"})`);
+  const creds = useSettingsStore.getState().getActiveCredentials();
+  const provider = opts.provider || creds.provider;
+  const model = opts.model || creds.model;
+
+  say(
+    "info",
+    "ai",
+    `Build Logic: analyzing ${code.split("\n").length} lines of code (provider: ${provider}, model: ${model || "auto"})`
+  );
 
   const started = Date.now();
-  const res = await fetch(`${API_URL}/nl-build`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ prompt: code, schema, mode: "code", model: opts.model ?? "" }),
-  });
+  let res: Response;
+  try {
+    res = await fetch(`${API_URL}/nl-build`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        prompt: code,
+        schema,
+        mode: "code",
+        model,
+        provider,
+        api_key: creds.apiKey,
+        base_url: creds.baseUrl,
+      }),
+      signal: AbortSignal.timeout(290_000),
+    });
+  } catch (err) {
+    if (err instanceof DOMException && err.name === "TimeoutError") {
+      throw new Error(
+        "The model did not answer within ~5 minutes — it is likely too large for this GPU. Pick a smaller model in the dropdown and try again."
+      );
+    }
+    throw err;
+  }
   const data = await res.json();
   if (!res.ok || data.error) {
     say("error", "ai", data.error || data.detail || `HTTP ${res.status}`, data.raw);
     throw new Error(data.error || data.detail || `HTTP ${res.status}`);
   }
-  say("info", "ai", `Model replied in ${((Date.now() - started) / 1000).toFixed(1)}s`, data.raw);
+  // Ollama's own breakdown says WHERE the time went — model loading, prompt
+  // ingestion or generation — which is the difference between "pick a smaller
+  // model" and "the model was just cold".
+  const t = data.timing;
+  const breakdown = t
+    ? ` (load ${t.load_s}s, prompt ${t.prompt_eval_s}s, generate ${t.generate_s}s, ${t.output_tokens} tokens out)`
+    : "";
+  say("info", "ai", `Model replied in ${((Date.now() - started) / 1000).toFixed(1)}s${breakdown}`, data.raw);
 
   const { nodes, edges, problems, connectivity } = materializeNlGraph(data.graph, `code_${Date.now()}`);
   if (nodes.length === 0) throw new Error("No valid nodes could be read from this code.");

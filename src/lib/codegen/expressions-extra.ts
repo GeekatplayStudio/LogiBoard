@@ -3,6 +3,7 @@ import type { EmitCtx } from "./expressions";
 import { inputExpr, stateVar } from "./expressions";
 import { literal } from "./profiles";
 import { requireHelper } from "./runtime-helpers";
+import { portalSource } from "./portals";
 
 // Data-output emitters for the extended node library (Inputs / Logic / Math /
 // Data & Text / Lists / Outputs). Split out of expressions.ts to keep both
@@ -155,6 +156,16 @@ export function extraOutputExpr(ctx: EmitCtx, node: GraphNode, portId: string): 
       if (hi === lo) return "0"; // no span to fill — the runtime reports 0%
       const pct = `((${num("value")} - ${lo}) / ${hi - lo} * 100)`;
       return p.mathFn("min", "100", p.mathFn("max", "0", pct));
+    }
+    case "contractStubNode": {
+      return JSON.stringify(config.mockOutput ?? { status: 200, data: "ok" });
+    }
+    case "layerOutputNode": {
+      return inp("value");
+    }
+    case "layerInputNode": {
+      const source = portalSource(ctx.graph.nodes, node);
+      return source ? inputExpr(ctx, source, "value") : p.nil;
     }
 
     default:

@@ -39,6 +39,9 @@ flowchart LR
 
 ## Recent Fixes
 
+- **3D layer data and triggers now resolve through live portal identities.** Layer imports preserve `0`, `false`, `null`, strings, and objects; execution can continue into an inactive layer without switching the selected canvas. Missing, ambiguous, and cyclic portal references report errors instead of reusing stale cached values.
+- **Shared multidimensional parameters now use one documented aggregation contract** across passive computation and trigger actions: numbers sum, booleans OR, strings join, and mixed structured values use the first defined layer value. Shared configuration and state changes are broadcast to every instance.
+- **The complete 82-node catalog is indexed for Build Logic.** Generated reference pages record every socket, default, configuration, observed frontend/backend behavior, implementation location, and verification limit. A local sparse TF-IDF vector index adds relevant entries to natural-language builder prompts while the live schema remains authoritative.
 - **Counter state is now serialized per node** so rapid repeated trigger pulses no longer overwrite earlier increments/decrements. Stateful nodes such as the Counter now accumulate correctly across fast back-to-back events instead of getting stuck at 0 or 1.
 - **Hybrid data-to-trigger wiring is handled with rising-edge detection** so a boolean/number source only fires when it transitions from off to on, not on every re-evaluation.
 
@@ -54,7 +57,7 @@ It's technically interesting for a few reasons: it runs **two independent, cross
 
 The project's hard problems weren't UI polish — React Flow, Zustand, and Tailwind handle most of that for free. The real engineering challenges were:
 
-- **Execution parity across languages.** A node graph must produce identical results whether it's being live-previewed in the browser (for instant feedback while editing) or actually executed on the backend (for real Python scripts, Ollama calls, and as the source of truth). Two independent implementations of the same ~30 node types have to agree, including on floating-point math and pseudo-random weight generation.
+- **Execution parity across languages.** A deterministic node graph should produce the same result whether it is previewed in the browser or executed by the backend. The two implementations are checked with contract, parity, and workflow suites, including floating-point edge cases and deterministic neural-network weights. Nodes that require triggers, external services, hardware, or environment-specific behavior carry narrower evidence.
 - **Sandboxing arbitrary code without infrastructure.** The Python Script node and the Formula/Expression nodes accept user-authored code, which has to run without a container, VM, or subprocess boundary — using static analysis and expression-grammar restrictions instead.
 - **Non-flat program state.** A workflow isn't just nodes and edges — it's nodes and edges *inside a dimension*, dimensions *inside a hub*, hubs *inside a federation*, with some nodes cloned identically across every dimension and evaluated as one. Making that model both efficient and easy to reason about (especially "which copy owns the canonical state") was harder than any individual node's logic.
 - **Rendering true 3D without a 3D engine.** Three separate views (the dimension stack, the hub federation, and the neural-network weight viewer) needed real orbit/pan/zoom 3D, but pulling in three.js for a handful of relatively simple scenes would have meant a second rendering paradigm and a meaningfully larger bundle for the whole app.
@@ -110,7 +113,7 @@ Technology was picked to fit the problem, not to look impressive on a list — h
 - **@xyflow/react (React Flow)** over a hand-rolled canvas/SVG graph editor: React Flow already solves pan/zoom, drag/select, connection validation, and custom node rendering, which are exactly the primitives every node type needs. Rebuilding hit-testing and drag-thresholds from scratch would have spent the project's whole engineering budget on infrastructure instead of the actual differentiators — the 3D views, the dual execution engines, the node semantics.
 - **Zustand** over Redux or React Context: the store holds a large, frequently-mutated graph with imperative, recursive actions (`evaluateNode` calling itself on downstream nodes). Zustand's flat `set`/`get` API without reducer/action-creator boilerplate fits an evaluation-engine-shaped store far better than Redux's normalized-reducer pattern; Context was rejected outright — it isn't built for high-frequency updates outside React's render batching, which a live node graph constantly produces.
 - **FastAPI + LangGraph** over a Node.js-only backend: two constraints forced Python specifically — the Python Script node needs a real Python interpreter to execute user code, and Ollama's first-class client library is Python. LangGraph was chosen over a bespoke graph executor because trigger-driven node graphs with branches and loops map directly onto LangGraph's `StateGraph` and conditional-edges primitives — using it turned "safely execute an arbitrary DAG with branches and cycles" from custom code into calling a library purpose-built for exactly that.
-- **No three.js/WebGL** for the 3D views: every 3D scene in the app tops out at a few thousand primitives, well within what SVG or Canvas2D can push at 60fps with hand-written perspective projection (`project()` in `stack-3d-math.ts` is ~40 lines of trig). Adding three.js would mean a second rendering paradigm and a real bundle-size cost for scenes this simple.
+- **Use WebGL only where it earns its cost**: the dimension stack, federation, and neural-weight views keep their SVG/Canvas2D projection paths; the separate orbitable Flow 3D Preview uses three.js through `@react-three/fiber`. This keeps the established views lightweight while allowing a richer live graph scene.
 - **A deterministic PRNG (mulberry32)** instead of `Math.random()` / `random.random()` for neural-network weights: weights must be identical between the instant client-side preview and the authoritative server-side run, or the "watch the network run" feature would visibly lie — showing one set of weights while computing with another. mulberry32 was chosen specifically because its single 32-bit state word and ~5-line body make a bit-for-bit cross-language port easy to write and to verify (confirmed via matching output sequences for fixed seeds across both implementations).
 
 ## Key Engineering Decisions
@@ -125,7 +128,7 @@ Technology was picked to fit the problem, not to look impressive on a list — h
 
 - **Dual-engine duplication** — *benefit:* engine independence and inspectability; each engine can be read start-to-finish without indirection. *Cost:* a bug can exist in one engine and not the other. This is now guarded by an automated parity suite (`backend/tests/test_passive_parity.py`) that runs every `execution-helpers.test.ts` case through the Python engine and asserts identical output — it caught a real divergence (string-concatenation coercion in the Formula node) the first time it ran. Still worth budgeting for: the suite covers passive/reactive node logic, not the trigger-driven side.
 - **Zustand store split into slices** — the store now composes five focused slices (`store/graph-slice.ts`, `layers-slice.ts`, `hubs-slice.ts`, `execution-slice.ts`, `persistence-slice.ts`) plus shared pure helpers, each under the repo's 500-line guardrail — closing what was previously the one deliberate exception to that rule. *Cost:* cross-slice calls go through `get()`/`set()` rather than direct references, which is Zustand's normal multi-slice idiom but is one more layer of indirection than a single flat store.
-- **No WebGL/three.js** — *benefit:* smaller bundle, one rendering mental model across the whole app. *Cost:* a real ceiling on scene complexity — the AI Model 3D viewer already needed connection-sampling and alpha-scaling heuristics to stay legible past a few thousand simultaneous lines. Acceptable because these visualizations are meant to be intelligible at a glance, not photorealistic scenes with tens of thousands of objects.
+- **Mixed 3D rendering paths** — *benefit:* SVG/Canvas2D remains efficient for the dimension, federation, and neural-weight views while the Flow 3D Preview can use WebGL. *Cost:* two rendering paths must stay visually and behaviorally consistent, and the AI Model viewer still uses connection sampling beyond its documented ceiling.
 - **No database or persistence backend** — *benefit:* the simplest possible reliability story; nothing to run, nothing to fall out of sync. *Cost:* no multi-user collaboration, no versioning, no auth — workflows live in browser memory plus manual JSON export/import. Deliberately out of scope: the project set out to demonstrate visual programming and execution semantics, not to be a SaaS platform.
 - **AST-allowlist sandboxing instead of real process isolation** — *benefit:* zero infrastructure dependency, fast to implement and reason about. *Cost:* it's a blocklist-style boundary (deny known-dangerous modules/builtins/dunders), not true isolation. Acceptable for a local, single-user dev tool; explicitly **not** safe for multi-tenant or publicly exposed deployment as-is, and documented as such rather than glossed over.
 
@@ -147,7 +150,7 @@ Technology was picked to fit the problem, not to look impressive on a list — h
 
 - **What worked well:** keeping each concern — node type definitions, execution logic, UI config panels — in one predictable file per concern (rather than one file per node type) made adding new node types fast and low-risk. Several new node types (Threshold Neuron, LIF Neuron, Conv1D Layer, Range, Expected Value) landed in single focused sessions by following the established pattern, without touching unrelated code. The same held true for the Zustand store and Python engine splits — each collapsed cleanly into cooperating modules (slices, `backend/engine/`) once the split was actually done, confirming the "should have shipped this way" instinct below.
 - **What was redesigned:** the central Zustand store is now split into cooperating slices (graph, layers, hubs, execution, persistence) instead of one 1,600-line file, and `backend/execution_engine.py` into a `backend/engine/` package (`state`, `helpers`, `nn_math`, `passive`, `active`, `compile`) behind a compatibility shim so nothing importing the old path broke.
-- **The reliability gap that's now closed:** dual-engine duplication now has a shared parity harness (`backend/tests/`) — every passive/reactive node case from the TypeScript suite runs through the Python engine and asserts an identical result. It caught a real bug on its first run. The gap that remains: trigger-driven (stateful, side-effecting) node logic isn't covered the same way, since the Python engine deliberately treats that as frontend-owned state it reflects rather than recomputes.
+- **The reliability gap is measured:** dual-engine duplication has shared contract, parity, stateful-trigger, portal, and compiled-workflow tests. They caught real port naming, rounding, comparison, shared-state, and layer-resolution defects. Coverage is intentionally described per family because external models, physical devices, browser rendering, and the full input space require different evidence.
 - **Future improvements:** real sandboxing (subprocess isolation or WASM) for user-authored Python before any multi-user or hosted deployment; a persistence layer if collaboration or workflow history becomes a goal; extending parity testing to the trigger-driven path; and widening the code-generation panel's native emitters (currently TypeScript/JavaScript and Python) to more languages as demand shows up, rather than leaning further on the line-adapter approach used for C/C++/Go/Rust/Ruby/PHP today.
 
 ---
@@ -166,6 +169,7 @@ Technology was picked to fit the problem, not to look impressive on a list — h
   - It's cloned into every other dimension (same position, same config) and glows with a cyan ring, with a glowing connector threading vertically through the stack between every copy.
   - Each dimension's copy is evaluated together: matching input ports are combined across all dimensions (numbers sum, booleans OR, strings join), the node computes once, and the single result is broadcast back to every dimension's output.
   - Unchecking removes every clone and leaves the node living only in its original dimension — regardless of which copy you toggled it from.
+- **Layer Portals**: Layer Export and Layer Import nodes pass both values and trigger execution between dimensions. Imports store stable source node/layer IDs; channel names remain a legacy lookup fallback. Missing or ambiguous exporters and dependency cycles fail explicitly. See the [node audit user guide](./docs/NODE_AUDIT_USER_GUIDE.md#pass-values-and-execution-between-3d-layers) for wiring steps and tested value cases.
 
 ### 3. Federation (Hubs)
 - **Hubs**: A hub is a complete, named multi-dimensional workflow — a collection of dimensions. Create, duplicate, rename, and delete hubs just like dimensions.
@@ -182,7 +186,7 @@ Technology was picked to fit the problem, not to look impressive on a list — h
 - **Concentric Radial Menu**: Right-click anywhere on the canvas to open a radial category selector to drop nodes exactly where clicked.
 
 ### 5. Advanced Node Library
-**79 node types across 11 categories.** Every one is implemented twice (TypeScript for live preview, Python for real execution) and parity-tested against its twin.
+**82 registered node types across 11 categories.** All registered contracts are swept against their declared ports, defaults, and passive outputs. Frontend and backend implementations have focused parity/workflow coverage; external model nodes, device I/O, stateful triggers, and visual rendering have separate limits rather than a blanket equivalence claim. Browse the [generated node reference](./docs/node-reference/README.md) or the [runtime audit](./docs/NODE_RUNTIME_AUDIT.md).
 
 - **Inputs**: Manual Trigger, Constants (Number, Boolean, String), **Slider** (min/max/step), **Text Area** (multiline), **Current Time** (epoch ms + formatted).
 - **Logic Gates**: AND, OR, NOT, XOR, NOR, NAND, **XNOR**, **Toggle** (each trigger flips a stored boolean), **Latch** (SR: Set/Reset hold a state).
@@ -210,6 +214,7 @@ Technology was picked to fit the problem, not to look impressive on a list — h
 
 ### 6. Natural-Language Flow Builder
 - A slim input bar sits above the workspace: describe a flow in a sentence and **Build** sends it, along with a compact JSON schema of every node type (derived straight from `NODE_DEFINITIONS`, never hand-duplicated), to a local **Ollama** model via `POST /nl-build`.
+- **Audited node retrieval**: Build Logic also retrieves up to six relevant records from the local node knowledge index. Retrieval is filtered to node types present in the live schema and is suppressed when its source fingerprint is stale. The index is lexical TF-IDF/cosine retrieval, not a neural embedding service, so it runs offline without credentials.
 - **Model picker**: `GET /models` lists what's actually installed and ranks capable coder/reasoning models first, so the default is the best model on the machine rather than a hardcoded name. This matters more than it sounds — small chat models reliably wire value outputs into *trigger* ports and emit null edges, producing graphs that look built but do nothing. The system prompt spells out the trigger-vs-data port distinction with a worked example for the same reason.
 - The model's response is never trusted directly — `materializeNlGraph()` validates every proposed node type, port, and edge against the real node definitions and drops anything unrecognized. A follow-up `auditConnectivity()` pass then reports unconnected nodes, trigger-driven nodes nothing fires, and unfed inputs, so a technically-valid-but-inert graph is surfaced instead of silently applied.
 - **Activity overlay**: a collapsible panel along the bottom narrates the whole build — model chosen, request sent, the model's raw reply verbatim, what validation accepted or rejected, the wiring audit, and the final apply. When a build goes wrong, the reason is visible rather than hidden behind a toast.
@@ -283,16 +288,19 @@ Open [http://localhost:3000](http://localhost:3000) in your browser. The page fi
 If port 3000 or 8000 is already taken, the startup script automatically retries on the next port up (3001, 8001, …) and wires the frontend to whichever backend port actually started — no manual port-juggling required.
 
 ### Verification tests
-To verify front-end calculations (including the codegen and hybrid-trigger suites):
+Run the frontend and backend suites:
 ```bash
 npm run test
+python -m pytest -q
 ```
-Also available: `npm run typecheck` (`tsc --noEmit`) and `npm run lint` (ESLint).
 
-To run the backend, including the TS↔Python **parity suite** that checks both execution engines agree node-for-node:
+Rebuild and search the generated node documentation/index:
 ```bash
-python -m pytest
+npm run docs:index
+npm run docs:search -- "passing shared parameters between 3d layers"
 ```
+
+Audit-only checks include `python scripts/audit-http-workflow.py --launch`, `node scripts/audit-mutations.cjs`, and `python scripts/audit_backend_mutations.py`. Also available: `npm run typecheck`, `npm run lint`, and `npm run build`. The last completed audit recorded 676 Vitest and 192 Pytest checks, 11 selected production-source mutants killed, and a passing fresh-server layer workflow; see [validation evidence](./docs/AUDIT_VALIDATION.md) for exact scope and open limits.
 
 A GitHub Actions workflow (`.github/workflows/ci.yml`) runs lint, typecheck, `npm test`, `npm run build`, and `pytest` on every push and pull request.
 
@@ -304,6 +312,10 @@ A GitHub Actions workflow (`.github/workflows/ci.yml`) runs lint, typecheck, `np
 
 ## Documentation
 
+- [`docs/README.md`](./docs/README.md) — documentation map and the best starting point for users, node authors, and auditors.
+- [`docs/NODE_AUDIT_USER_GUIDE.md`](./docs/NODE_AUDIT_USER_GUIDE.md) — layer portals, shared parameters, vector retrieval, generated portal code, reproduction commands, and explicit verification limits.
+- [`docs/node-reference/`](./docs/node-reference/README.md) — generated per-node contracts for all 82 registered node types, plus the portable JSON corpus and local SQLite vector index.
+- [`docs/NODE_RUNTIME_AUDIT.md`](./docs/NODE_RUNTIME_AUDIT.md) and [`docs/AUDIT_VALIDATION.md`](./docs/AUDIT_VALIDATION.md) — resolved computation defects and measured test/build/workflow evidence.
 - [`demo/`](./demo/README.md) — demo gallery: deliberately messy TypeScript files to paste into Build Logic (OAuth access checks, ESP32 signal triage), plus pre-verified workflow JSONs to load directly (WiFi/BLE signal monitor, digit-recognizer mini network, image-preview pipeline).
 - [`docs/BUILD_LOGIC.md`](./docs/BUILD_LOGIC.md) — the Build Logic pipeline: paste code → analyzed, validated, per-node-verified node graph; board verification; generated test files (vitest/pytest) in the split pane.
 - [`docs/DEVICE_LAB.md`](./docs/DEVICE_LAB.md) — the communication-layer architecture (`CommandChannel` / `DeviceTransport` / `CommandSigner`), a step-by-step guide to pairing a device, and to adding a new transport or command.

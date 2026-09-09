@@ -1,0 +1,278 @@
+{
+  "version": 1,
+  "name": "Omniverse Multi-Domain Complex Pipeline",
+  "description": "Extremely complex end-to-end flow integrating math, control flow, loops, stateful counters, string processing, list statistics, neural synapses, device connectivity, and telemetry logging.",
+  "nodes": [
+    {
+      "id": "node_trigger",
+      "type": "triggerInput",
+      "position": { "x": 80, "y": 80 },
+      "data": {
+        "label": "System Start",
+        "type": "triggerInput",
+        "inputs": [],
+        "outputs": [{ "id": "triggerOut", "name": "Trigger", "type": "trigger" }],
+        "config": {},
+        "executionState": "idle"
+      }
+    },
+    {
+      "id": "node_sensor_raw",
+      "type": "constNum",
+      "position": { "x": 80, "y": 260 },
+      "data": {
+        "label": "Raw Temperature",
+        "type": "constNum",
+        "inputs": [],
+        "outputs": [{ "id": "value", "name": "Value", "type": "data", "dataType": "number" }],
+        "config": { "value": 84.6 },
+        "executionState": "idle"
+      }
+    },
+    {
+      "id": "node_offset",
+      "type": "constNum",
+      "position": { "x": 80, "y": 420 },
+      "data": {
+        "label": "Calibration Offset",
+        "type": "constNum",
+        "inputs": [],
+        "outputs": [{ "id": "value", "name": "Value", "type": "data", "dataType": "number" }],
+        "config": { "value": 1.4 },
+        "executionState": "idle"
+      }
+    },
+    {
+      "id": "node_formula_calib",
+      "type": "mathNode",
+      "position": { "x": 380, "y": 260 },
+      "data": {
+        "label": "Calibrated Temp",
+        "type": "mathNode",
+        "inputs": [
+          { "id": "a", "name": "A", "type": "data", "value": 0 },
+          { "id": "b", "name": "B", "type": "data", "value": 0 }
+        ],
+        "outputs": [{ "id": "out", "name": "Result", "type": "data" }],
+        "config": { "expression": "a + b" },
+        "executionState": "idle"
+      }
+    },
+    {
+      "id": "node_clamp_temp",
+      "type": "clampNode",
+      "position": { "x": 680, "y": 260 },
+      "data": {
+        "label": "Safety Clamp",
+        "type": "clampNode",
+        "inputs": [
+          { "id": "value", "name": "Value", "type": "data", "dataType": "number", "value": 0 },
+          { "id": "min", "name": "Min", "type": "data", "dataType": "number", "value": 0 },
+          { "id": "max", "name": "Max", "type": "data", "dataType": "number", "value": 120 }
+        ],
+        "outputs": [{ "id": "out", "name": "Result", "type": "data", "dataType": "number" }],
+        "config": {},
+        "executionState": "idle"
+      }
+    },
+    {
+      "id": "node_threshold_num",
+      "type": "constNum",
+      "position": { "x": 680, "y": 440 },
+      "data": {
+        "label": "Threshold Limit",
+        "type": "constNum",
+        "inputs": [],
+        "outputs": [{ "id": "value", "name": "Value", "type": "data", "dataType": "number" }],
+        "config": { "value": 80 },
+        "executionState": "idle"
+      }
+    },
+    {
+      "id": "node_compare_overheat",
+      "type": "compareNode",
+      "position": { "x": 980, "y": 260 },
+      "data": {
+        "label": "Check Overheat",
+        "type": "compareNode",
+        "inputs": [
+          { "id": "a", "name": "A", "type": "data", "dataType": "number", "value": 0 },
+          { "id": "b", "name": "B", "type": "data", "dataType": "number", "value": 0 }
+        ],
+        "outputs": [{ "id": "out", "name": "Result", "type": "data", "dataType": "boolean" }],
+        "config": { "op": ">" },
+        "executionState": "idle"
+      }
+    },
+    {
+      "id": "node_branch_overheat",
+      "type": "ifElseTrigger",
+      "position": { "x": 1280, "y": 80 },
+      "data": {
+        "label": "Branch Overheat",
+        "type": "ifElseTrigger",
+        "inputs": [
+          { "id": "inTrigger", "name": "Check", "type": "trigger" },
+          { "id": "condition", "name": "Condition", "type": "data", "value": "true" }
+        ],
+        "outputs": [
+          { "id": "onTrue", "name": "If", "type": "trigger" },
+          { "id": "onFalse", "name": "Else", "type": "trigger" }
+        ],
+        "config": {},
+        "executionState": "idle"
+      }
+    },
+    {
+      "id": "node_for_loop",
+      "type": "forLoopNode",
+      "position": { "x": 1580, "y": 80 },
+      "data": {
+        "label": "Alert Pulses Loop",
+        "type": "forLoopNode",
+        "inputs": [
+          { "id": "inTrigger", "name": "Run", "type": "trigger" },
+          { "id": "count", "name": "Count", "type": "data", "dataType": "number", "value": 3 }
+        ],
+        "outputs": [
+          { "id": "loopBody", "name": "Body", "type": "trigger" },
+          { "id": "index", "name": "Index", "type": "data", "dataType": "number" },
+          { "id": "done", "name": "Done", "type": "trigger" }
+        ],
+        "config": { "index": 0 },
+        "executionState": "idle"
+      }
+    },
+    {
+      "id": "node_counter_alarm",
+      "type": "counterNode",
+      "position": { "x": 1880, "y": 80 },
+      "data": {
+        "label": "Alarm Counter",
+        "type": "counterNode",
+        "inputs": [
+          { "id": "incTrigger", "name": "Inc", "type": "trigger" },
+          { "id": "decTrigger", "name": "Dec", "type": "trigger" },
+          { "id": "resetTrigger", "name": "Reset", "type": "trigger" }
+        ],
+        "outputs": [{ "id": "count", "name": "Count", "type": "data", "dataType": "number" }],
+        "config": { "count": 0 },
+        "executionState": "idle"
+      }
+    },
+    {
+      "id": "node_telemetry_raw",
+      "type": "constString",
+      "position": { "x": 80, "y": 600 },
+      "data": {
+        "label": "Raw Telemetry Feed",
+        "type": "constString",
+        "inputs": [],
+        "outputs": [{ "id": "value", "name": "Value", "type": "data", "dataType": "string" }],
+        "config": { "value": "node-1:86,node-2:91,node-3:86,node-4:74" },
+        "executionState": "idle"
+      }
+    },
+    {
+      "id": "node_split_telemetry",
+      "type": "splitTextNode",
+      "position": { "x": 380, "y": 600 },
+      "data": {
+        "label": "Split Nodes",
+        "type": "splitTextNode",
+        "inputs": [
+          { "id": "text", "name": "Text", "type": "data", "dataType": "string", "value": "" },
+          { "id": "delimiter", "name": "Delimiter", "type": "data", "dataType": "string", "value": "," }
+        ],
+        "outputs": [
+          { "id": "list", "name": "List", "type": "data" },
+          { "id": "count", "name": "Count", "type": "data", "dataType": "number" }
+        ],
+        "config": { "mode": "delimiter" },
+        "executionState": "idle"
+      }
+    },
+    {
+      "id": "node_unique_telemetry",
+      "type": "listUniqueNode",
+      "position": { "x": 680, "y": 600 },
+      "data": {
+        "label": "Deduplicate",
+        "type": "listUniqueNode",
+        "inputs": [
+          { "id": "list", "name": "List", "type": "data", "value": [] }
+        ],
+        "outputs": [
+          { "id": "out", "name": "Unique", "type": "data" },
+          { "id": "count", "name": "Count", "type": "data", "dataType": "number" }
+        ],
+        "config": { "caseSensitive": false },
+        "executionState": "idle"
+      }
+    },
+    {
+      "id": "node_join_telemetry",
+      "type": "joinTextNode",
+      "position": { "x": 980, "y": 600 },
+      "data": {
+        "label": "Join Verified",
+        "type": "joinTextNode",
+        "inputs": [
+          { "id": "list", "name": "List", "type": "data", "value": [] },
+          { "id": "delimiter", "name": "Delimiter", "type": "data", "dataType": "string", "value": " | " }
+        ],
+        "outputs": [{ "id": "out", "name": "Out", "type": "data", "dataType": "string" }],
+        "config": {},
+        "executionState": "idle"
+      }
+    },
+    {
+      "id": "node_synapse",
+      "type": "synapseNode",
+      "position": { "x": 1280, "y": 380 },
+      "data": {
+        "label": "Synapse Weight",
+        "type": "synapseNode",
+        "inputs": [
+          { "id": "in", "name": "Signal", "type": "data", "dataType": "number", "value": 0 }
+        ],
+        "outputs": [{ "id": "out", "name": "Out", "type": "data", "dataType": "number" }],
+        "config": { "weight": 1.25, "inhibitory": false },
+        "executionState": "idle"
+      }
+    },
+    {
+      "id": "node_logger_final",
+      "type": "loggerNode",
+      "position": { "x": 1880, "y": 380 },
+      "data": {
+        "label": "Event Logger",
+        "type": "loggerNode",
+        "inputs": [
+          { "id": "inTrigger", "name": "Log", "type": "trigger" },
+          { "id": "value", "name": "Value", "type": "data", "value": "" }
+        ],
+        "outputs": [{ "id": "outTrigger", "name": "Out", "type": "trigger" }],
+        "config": { "logs": [] },
+        "executionState": "idle"
+      }
+    }
+  ],
+  "edges": [
+    { "id": "e_trig_branch", "source": "node_trigger", "sourceHandle": "triggerOut", "target": "node_branch_overheat", "targetHandle": "inTrigger" },
+    { "id": "e_raw_formula", "source": "node_sensor_raw", "sourceHandle": "value", "target": "node_formula_calib", "targetHandle": "a" },
+    { "id": "e_off_formula", "source": "node_offset", "sourceHandle": "value", "target": "node_formula_calib", "targetHandle": "b" },
+    { "id": "e_formula_clamp", "source": "node_formula_calib", "sourceHandle": "out", "target": "node_clamp_temp", "targetHandle": "value" },
+    { "id": "e_clamp_compare", "source": "node_clamp_temp", "sourceHandle": "out", "target": "node_compare_overheat", "targetHandle": "a" },
+    { "id": "e_thresh_compare", "source": "node_threshold_num", "sourceHandle": "value", "target": "node_compare_overheat", "targetHandle": "b" },
+    { "id": "e_compare_branch", "source": "node_compare_overheat", "sourceHandle": "out", "target": "node_branch_overheat", "targetHandle": "condition" },
+    { "id": "e_branch_loop", "source": "node_branch_overheat", "sourceHandle": "onTrue", "target": "node_for_loop", "targetHandle": "inTrigger" },
+    { "id": "e_loop_counter", "source": "node_for_loop", "sourceHandle": "loopBody", "target": "node_counter_alarm", "targetHandle": "incTrigger" },
+    { "id": "e_raw_split", "source": "node_telemetry_raw", "sourceHandle": "value", "target": "node_split_telemetry", "targetHandle": "text" },
+    { "id": "e_split_unique", "source": "node_split_telemetry", "sourceHandle": "list", "target": "node_unique_telemetry", "targetHandle": "list" },
+    { "id": "e_unique_join", "source": "node_unique_telemetry", "sourceHandle": "out", "target": "node_join_telemetry", "targetHandle": "list" },
+    { "id": "e_clamp_synapse", "source": "node_clamp_temp", "sourceHandle": "out", "target": "node_synapse", "targetHandle": "in" },
+    { "id": "e_loop_log_trig", "source": "node_for_loop", "sourceHandle": "done", "target": "node_logger_final", "targetHandle": "inTrigger" },
+    { "id": "e_join_log_val", "source": "node_join_telemetry", "sourceHandle": "out", "target": "node_logger_final", "targetHandle": "value" }
+  ]
+}

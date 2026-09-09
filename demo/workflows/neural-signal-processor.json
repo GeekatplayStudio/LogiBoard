@@ -1,0 +1,105 @@
+{
+  "version": 1,
+  "name": "Neural Signal Processor & Winner Selector",
+  "description": "Feeds analog sensory inputs through synaptic weighting channels, performs linear aggregation, tests threshold neuron firing, and selects winning channel.",
+  "nodes": [
+    {
+      "id": "sig_ch1",
+      "type": "constNum",
+      "position": { "x": 80, "y": 80 },
+      "data": {
+        "label": "Channel 1 Signal",
+        "type": "constNum",
+        "inputs": [],
+        "outputs": [{ "id": "value", "name": "Value", "type": "data", "dataType": "number" }],
+        "config": { "value": 4.5 },
+        "executionState": "idle"
+      }
+    },
+    {
+      "id": "sig_ch2",
+      "type": "constNum",
+      "position": { "x": 80, "y": 240 },
+      "data": {
+        "label": "Channel 2 Signal",
+        "type": "constNum",
+        "inputs": [],
+        "outputs": [{ "id": "value", "name": "Value", "type": "data", "dataType": "number" }],
+        "config": { "value": 8.0 },
+        "executionState": "idle"
+      }
+    },
+    {
+      "id": "sig_syn1",
+      "type": "synapseNode",
+      "position": { "x": 380, "y": 80 },
+      "data": {
+        "label": "Synapse 1 (x1.5)",
+        "type": "synapseNode",
+        "inputs": [
+          { "id": "in", "name": "Signal", "type": "data", "dataType": "number", "value": 0 }
+        ],
+        "outputs": [{ "id": "out", "name": "Out", "type": "data", "dataType": "number" }],
+        "config": { "weight": 1.5, "inhibitory": false },
+        "executionState": "idle"
+      }
+    },
+    {
+      "id": "sig_syn2",
+      "type": "synapseNode",
+      "position": { "x": 380, "y": 240 },
+      "data": {
+        "label": "Synapse 2 (x1.2)",
+        "type": "synapseNode",
+        "inputs": [
+          { "id": "in", "name": "Signal", "type": "data", "dataType": "number", "value": 0 }
+        ],
+        "outputs": [{ "id": "out", "name": "Out", "type": "data", "dataType": "number" }],
+        "config": { "weight": 1.2, "inhibitory": false },
+        "executionState": "idle"
+      }
+    },
+    {
+      "id": "sig_max",
+      "type": "maxSelectorNode",
+      "position": { "x": 680, "y": 160 },
+      "data": {
+        "label": "Max Channel Selector",
+        "type": "maxSelectorNode",
+        "inputs": [
+          { "id": "a", "name": "A", "type": "data", "dataType": "number", "value": 0 },
+          { "id": "b", "name": "B", "type": "data", "dataType": "number", "value": 0 }
+        ],
+        "outputs": [{ "id": "out", "name": "Max", "type": "data", "dataType": "number" }],
+        "config": { "dynamicInputs": true },
+        "executionState": "idle"
+      }
+    },
+    {
+      "id": "sig_neuron",
+      "type": "thresholdNeuron",
+      "position": { "x": 980, "y": 160 },
+      "data": {
+        "label": "Output Threshold Neuron",
+        "type": "thresholdNeuron",
+        "inputs": [
+          { "id": "threshold", "name": "Threshold", "type": "data", "dataType": "number", "value": 8.0 },
+          { "id": "value", "name": "Value", "type": "data", "dataType": "number", "value": 0 }
+        ],
+        "outputs": [
+          { "id": "fired", "name": "Fired", "type": "data", "dataType": "boolean" },
+          { "id": "out", "name": "Out", "type": "data", "dataType": "any" }
+        ],
+        "config": { "mode": "above" },
+        "executionState": "idle"
+      }
+    }
+  ],
+  "edges": [
+    { "id": "e_sig_1", "source": "sig_ch1", "sourceHandle": "value", "target": "sig_syn1", "targetHandle": "in" },
+    { "id": "e_sig_2", "source": "sig_ch2", "sourceHandle": "value", "target": "sig_syn2", "targetHandle": "in" },
+    { "id": "e_sig_3", "source": "sig_syn1", "sourceHandle": "out", "target": "sig_max", "targetHandle": "a" },
+    { "id": "e_sig_4", "source": "sig_syn2", "sourceHandle": "out", "target": "sig_max", "targetHandle": "b" },
+    { "id": "e_sig_5", "source": "sig_max", "sourceHandle": "out", "target": "sig_neuron", "targetHandle": "value" }
+  ]
+}

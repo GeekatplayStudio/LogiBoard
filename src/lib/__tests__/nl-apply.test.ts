@@ -42,6 +42,34 @@ describe("materializeNlGraph input values", () => {
     expect(problems.join(" ")).toMatch(/nonsense/);
   });
 
+  it("materializes inline `wires` into validated edges", () => {
+    const { nodes, edges } = materializeNlGraph({
+      nodes: [
+        { id: "n1", type: "triggerInput" },
+        { id: "n2", type: "constNum", config: { value: 42 } },
+        { id: "n3", type: "loggerNode", wires: { inTrigger: "n1.triggerOut", value: "n2.value" } },
+      ],
+    });
+    expect(nodes).toHaveLength(3);
+    expect(edges).toHaveLength(2);
+    expect(edges.map((e) => e.targetHandle).sort()).toEqual(["inTrigger", "value"]);
+  });
+
+  it("drops malformed or invalid wires but keeps the rest", () => {
+    const { edges, problems } = materializeNlGraph({
+      nodes: [
+        { id: "n1", type: "constNum", config: { value: 1 } },
+        {
+          id: "n2",
+          type: "loggerNode",
+          wires: { value: "n1.value", inTrigger: "nope", enabled: "n1.imaginaryPort" },
+        },
+      ],
+    });
+    expect(edges).toHaveLength(1); // only n1.value -> n2.value survives
+    expect(problems.join(" ")).toMatch(/imaginaryPort/);
+  });
+
   it("does not let `inputs` write to a trigger port", () => {
     const { nodes, problems } = materializeNlGraph({
       nodes: [{ id: "a", type: "loggerNode", inputs: { inTrigger: true } }],

@@ -1,4 +1,3 @@
-import React from "react";
 import {
   Play, Hash, ToggleLeft, Type, AlignLeft, Clock, Sliders,
   Ampersand, Equal, Parentheses, CircleDot, Lock,
@@ -6,7 +5,7 @@ import {
   Split, Merge, Scissors, FileJson, Binary, Quote, Regex, Search, CaseUpper, Filter,
   ListPlus, ListOrdered, Target, Sigma, ArrowUpDown, Crop, BarChart3, Fingerprint, Tally5,
   GitBranch, Timer, Repeat, Milestone, SkipForward, DoorOpen, CornerDownRight, Shuffle,
-  Terminal, Gauge, CheckCheck, FileCode, Table2,
+  Terminal, Gauge, CheckCheck, FileCode, Table2, ArrowUpRight, ArrowDownLeft,
   Bot, Eye, Zap, Waypoints, Link2, TrendingUp, Activity,
   Grid3x3, Layers, Boxes, BookOpen,
   Wifi, Bluetooth, Usb, Cpu, RadioTower,
@@ -25,6 +24,7 @@ const NODE_ICONS: Record<string, React.ComponentType<{ size?: number | string; c
   sliderInput: Sliders,
   textAreaInput: AlignLeft,
   currentTimeNode: Clock,
+  layerInputNode: ArrowDownLeft,
 
   // Logic
   andGate: Ampersand,
@@ -94,6 +94,7 @@ const NODE_ICONS: Record<string, React.ComponentType<{ size?: number | string; c
   valueListNode: ListOrdered,
   gaugeNode: Gauge,
   assertNode: CheckCheck,
+  layerOutputNode: ArrowUpRight,
 
   // AI & Scripts
   pythonScript: FileCode,

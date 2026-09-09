@@ -1,0 +1,84 @@
+{
+  "generatedAt": "2026-09-09T00:29:36.340Z",
+  "scope": "Eight selected frontend production-source mutations; not exhaustive mutation coverage",
+  "baseline": {
+    "exitCode": 0,
+    "failedTests": 0,
+    "passedTests": 306,
+    "error": null
+  },
+  "mutants": [
+    {
+      "name": "AND becomes OR",
+      "file": "src/lib/execution-helpers.ts",
+      "status": "killed",
+      "exitCode": 1,
+      "failedTests": 1,
+      "passedTests": 305,
+      "error": null
+    },
+    {
+      "name": "XOR becomes identity inequality",
+      "file": "src/lib/execution-helpers.ts",
+      "status": "killed",
+      "exitCode": 1,
+      "failedTests": 1,
+      "passedTests": 305,
+      "error": null
+    },
+    {
+      "name": "Strict comparison becomes inclusive",
+      "file": "src/lib/execution-helpers.ts",
+      "status": "killed",
+      "exitCode": 1,
+      "failedTests": 1,
+      "passedTests": 305,
+      "error": null
+    },
+    {
+      "name": "Maximum includes enabled control",
+      "file": "src/lib/execution-helpers.ts",
+      "status": "killed",
+      "exitCode": 1,
+      "failedTests": 1,
+      "passedTests": 305,
+      "error": null
+    },
+    {
+      "name": "Counter increments backwards",
+      "file": "src/lib/execution-helpers.ts",
+      "status": "killed",
+      "exitCode": 1,
+      "failedTests": 1,
+      "passedTests": 305,
+      "error": null
+    },
+    {
+      "name": "Portal exports wrong socket",
+      "file": "src/lib/extra-node-compute.ts",
+      "status": "killed",
+      "exitCode": 1,
+      "failedTests": 6,
+      "passedTests": 300,
+      "error": null
+    },
+    {
+      "name": "Import loses explicit null",
+      "file": "src/lib/extra-node-compute.ts",
+      "status": "killed",
+      "exitCode": 1,
+      "failedTests": 1,
+      "passedTests": 305,
+      "error": null
+    },
+    {
+      "name": "Closed gate passes trigger",
+      "file": "src/lib/extra-trigger-ops.ts",
+      "status": "killed",
+      "exitCode": 1,
+      "failedTests": 2,
+      "passedTests": 304,
+      "error": null
+    }
+  ]
+}

@@ -4,6 +4,7 @@ import { jsProfile, pyProfile } from "./profiles";
 import { assembleNative } from "./assemble";
 import { adaptFromJs, adaptFromPython } from "./adapters";
 import { joinLines } from "./lines";
+import { withPortalEdges } from "./portals";
 
 export { CODE_TARGETS } from "./types";
 export type { CodeTarget, CodeLine, GenerateResult } from "./types";
@@ -15,6 +16,12 @@ export type { CodeTarget, CodeLine, GenerateResult } from "./types";
  * C/C++/Go/Rust/Ruby/PHP derive from JS via line adapters.
  */
 export function generateCode(nodes: GraphNode[], edges: Edge[], target: string): GenerateResult {
+  const portals = withPortalEdges(nodes, edges);
+  const result = generateResolvedCode(nodes, portals.edges, target);
+  return { ...result, warnings: [...portals.warnings, ...result.warnings] };
+}
+
+function generateResolvedCode(nodes: GraphNode[], edges: Edge[], target: string): GenerateResult {
   if (target === "python") return assembleNative(nodes, edges, pyProfile);
   if (target === "micropython") {
     const py = assembleNative(nodes, edges, pyProfile);

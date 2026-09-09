@@ -21,6 +21,7 @@ export interface TestPanelContent {
 export interface Layer {
   id: string;
   name: string;
+  folder?: string;
   nodes: Node<NodeData>[];
   edges: Edge[];
 }
@@ -48,11 +49,13 @@ export interface NodeEditorState extends DeviceSlice {
   layers: Layer[];
   activeLayerId: string;
   isLayersViewOpen: boolean;
-  addLayer: () => void;
+  addLayer: (folder?: string, name?: string) => void;
   duplicateLayer: (id: string) => void;
   selectLayer: (id: string) => void;
   deleteLayer: (id: string) => void;
   renameLayer: (id: string, name: string) => void;
+  setLayerFolder: (id: string, folder: string) => void;
+  reorderLayers: (newLayers: Layer[]) => void;
   setIsLayersViewOpen: (open: boolean) => void;
   toggleNodeMultiDimensional: (nodeId: string) => void;
 
@@ -78,6 +81,8 @@ export interface NodeEditorState extends DeviceSlice {
   deleteSelectedNodes: () => void;
   copySelectedNodes: () => void;
   pasteClipboard: () => void;
+  selectAllNodes: () => void;
+  deselectAllNodes: () => void;
   clearBoard: () => void;
   updateNodeConfig: (id: string, config: Record<string, any>) => void;
   updateNodeInputStaticValue: (nodeId: string, inputId: string, value: any) => void;
@@ -117,5 +122,8 @@ export interface NodeEditorState extends DeviceSlice {
 
   // Serialization
   saveToFile: () => void;
-  loadFromFile: (jsonContent: string) => void;
+  saveAsToFile: (customFilename?: string) => void;
+  getSerializedFlow: () => string;
+  copyFlowJson: () => Promise<boolean>;
+  loadFromFile: (jsonContent: string, fileName?: string) => void;
 }

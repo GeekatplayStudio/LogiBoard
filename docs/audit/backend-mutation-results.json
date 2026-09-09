@@ -1,0 +1,30 @@
+{
+  "scope": "Three selected backend production mutants, not exhaustive coverage",
+  "baseline": {
+    "exitCode": 0,
+    "failedTests": 0
+  },
+  "mutants": [
+    {
+      "name": "Maximum includes enabled",
+      "file": "backend/engine/passive.py",
+      "status": "killed",
+      "exitCode": 1,
+      "failedTests": 2
+    },
+    {
+      "name": "Round uses bankers ties",
+      "file": "backend/engine/passive.py",
+      "status": "killed",
+      "exitCode": 1,
+      "failedTests": 2
+    },
+    {
+      "name": "Portal exports wrong socket",
+      "file": "backend/engine/extra.py",
+      "status": "killed",
+      "exitCode": 1,
+      "failedTests": 5
+    }
+  ]
+}

@@ -30,32 +30,23 @@ def evaluate_passive_node(node_id: str, state: GraphState) -> Dict[str, Any]:
     node_type = node.get("type", "")
     config = node.get("data", {}).get("config", {})
 
-    # Recursively resolve inputs for this passive node
-    inputs = {}
-    for input_port in node.get("data", {}).get("inputs", []):
-        if input_port.get("type") == "trigger":
-            continue
-
-        incoming_edge = None
-        for edge in state["edges"]:
-            if edge.get("target") == node_id and edge.get("targetHandle") == input_port.get("id"):
-                incoming_edge = edge
-                break
-
-        if incoming_edge:
-            source_id = incoming_edge.get("source")
-            source_handle = incoming_edge.get("sourceHandle")
-
-            # Recurse
-            source_outputs = evaluate_passive_node(source_id, state)
-            inputs[input_port["id"]] = source_outputs.get(source_handle, input_port.get("value"))
+    from backend.engine.dimensions import resolve_dimension_inputs, portal_source
+    visiting = state.setdefault("_evaluating", set())
+    if node_id in visiting:
+        raise ValueError(f"Data dependency cycle at {node_id}")
+    visiting.add(node_id)
+    try:
+        if node_type == "layerInputNode":
+            source = portal_source(node, state["nodes"].values())
+            outputs = {"value": evaluate_passive_node(source["id"], state).get("value")}
         else:
-            inputs[input_port["id"]] = input_port.get("value")
+            inputs = resolve_dimension_inputs(node_id, state, resolve_inputs)
+            outputs = execute_logic_computation(node_type, inputs, config)
+        state["outputs"][node_id] = outputs
+        return outputs
+    finally:
+        visiting.remove(node_id)
 
-    # Compute the logic
-    outputs = execute_logic_computation(node_type, inputs, config)
-    state["outputs"][node_id] = outputs
-    return outputs
 
 def resolve_inputs(node_id: str, state: GraphState) -> Dict[str, Any]:
     """
@@ -91,10 +82,12 @@ def resolve_inputs(node_id: str, state: GraphState) -> Dict[str, Any]:
     return inputs
 
 
-def execute_logic_computation(node_type: str, inputs: Dict[str, Any], config: Dict[str, Any]) -> Dict[str, Any]:
+def execute_logic_computation(node_type: str, inputs: Dict[str, Any], config: Dict[str, Any] = None) -> Dict[str, Any]:
     """
     Processes core logic and math operations.
     """
+    if config is None:
+        config = {}
     bypass = BYPASS_PORTS.get(node_type)
     if bypass and inputs.get("enabled") is False:
         primary_in, primary_out = bypass
@@ -131,8 +124,10 @@ def execute_logic_computation(node_type: str, inputs: Dict[str, Any], config: Di
         b = inputs.get("b")
         res = False
         try:
-            val_a = float(a) if isinstance(a, (int, float, str)) and str(a).replace(".", "", 1).isdigit() else a
-            val_b = float(b) if isinstance(b, (int, float, str)) and str(b).replace(".", "", 1).isdigit() else b
+            val_a = _coerce_operand(a)
+            val_b = _coerce_operand(b)
+            if op not in ("==", "!="):
+                val_a, val_b = float(val_a), float(val_b)
             if op == "==": res = val_a == val_b
             elif op == "!=": res = val_a != val_b
             elif op == ">": res = val_a > val_b
@@ -179,7 +174,7 @@ def execute_logic_computation(node_type: str, inputs: Dict[str, Any], config: Di
         op = config.get("op", "abs")
         fns = {
             "abs": lambda: abs(a),
-            "round": lambda: round(a),
+            "round": lambda: math.floor(a + 0.5),
             "floor": lambda: math.floor(a),
             "ceil": lambda: math.ceil(a),
             "sqrt": lambda: math.sqrt(a) if a >= 0 else 0,
@@ -257,7 +252,9 @@ def execute_logic_computation(node_type: str, inputs: Dict[str, Any], config: Di
         outputs["pass"] = a == b
     elif node_type == "maxSelectorNode":
         vals = []
-        for v in inputs.values():
+        for key, v in inputs.items():
+            if key == "enabled":
+                continue
             try:
                 vals.append(float(v))
             except (TypeError, ValueError):

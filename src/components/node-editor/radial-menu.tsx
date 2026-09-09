@@ -168,6 +168,7 @@ export default function RadialMenu({ x, y, onClose, isOpen }: RadialMenuProps) {
         <AnimatePresence>
           {/* Main Hub (Center Button) */}
           <motion.div
+            key="radial-hub"
             initial={{ scale: 0, rotate: -180 }}
             animate={{ scale: 1, rotate: 0 }}
             exit={{ scale: 0, rotate: 180 }}
@@ -198,7 +199,7 @@ export default function RadialMenu({ x, y, onClose, isOpen }: RadialMenuProps) {
 
             return (
               <motion.div
-                key={cat}
+                key={`radial-cat-${cat}`}
                 initial={{ x: 0, y: 0, opacity: 0 }}
                 animate={{ x: itemX, y: itemY, opacity: 1 }}
                 exit={{ x: 0, y: 0, opacity: 0 }}
@@ -218,44 +219,41 @@ export default function RadialMenu({ x, y, onClose, isOpen }: RadialMenuProps) {
           })}
 
           {/* Second Ring: Nodes in Category */}
-          {selectedCategory && (
-            <>
-              {filteredNodes.map((node, idx) => {
-                // Radial layout of sub-items around the outer ring
-                const total = filteredNodes.length;
-                // Position them in a clean arc or full circle
-                const angle = (idx / total) * 2 * Math.PI - Math.PI / 2;
-                const subX = Math.cos(angle) * outerRadius;
-                const subY = Math.sin(angle) * outerRadius;
-                const colors = categoryColors[selectedCategory] || {
-                  bg: "bg-zinc-950",
-                  text: "text-zinc-400",
-                  border: "border-zinc-800",
-                  glow: "",
-                };
+          {selectedCategory &&
+            filteredNodes.map((node, idx) => {
+              // Radial layout of sub-items around the outer ring
+              const total = filteredNodes.length;
+              // Position them in a clean arc or full circle
+              const angle = (idx / total) * 2 * Math.PI - Math.PI / 2;
+              const subX = Math.cos(angle) * outerRadius;
+              const subY = Math.sin(angle) * outerRadius;
+              const colors = categoryColors[selectedCategory] || {
+                bg: "bg-zinc-950",
+                text: "text-zinc-400",
+                border: "border-zinc-800",
+                glow: "",
+              };
 
-                return (
-                  <motion.div
-                    key={node.type}
-                    initial={{ x: 0, y: 0, opacity: 0, scale: 0.5 }}
-                    animate={{ x: subX, y: subY, opacity: 1, scale: 1 }}
-                    exit={{ x: 0, y: 0, opacity: 0, scale: 0.5 }}
-                    transition={{ type: "spring", damping: 18, stiffness: 460, delay: idx * 0.008 }}
-                    onClick={() => handleNodeClick(node.type)}
-                    className={`absolute px-2 py-1.5 rounded-lg border bg-zinc-950/95 border-zinc-800 hover:border-zinc-600 text-zinc-300 hover:text-zinc-50 font-medium text-[10px] whitespace-nowrap cursor-pointer z-10 shadow-lg hover:scale-105 active:scale-95 transition-all max-w-[140px]`}
-                    title={`${node.label} — ${node.description}`}
-                  >
-                    <div className="flex items-center gap-1.5">
-                      {/* Per-node icon so a node is recognizable at a glance
-                          rather than only by reading its label. */}
-                      <span className={`shrink-0 ${colors.text}`}>{getNodeIcon(node.type, node.category)}</span>
-                      <span className="truncate">{node.label}</span>
-                    </div>
-                  </motion.div>
-                );
-              })}
-            </>
-          )}
+              return (
+                <motion.div
+                  key={`radial-node-${selectedCategory}-${node.type}`}
+                  initial={{ x: 0, y: 0, opacity: 0, scale: 0.5 }}
+                  animate={{ x: subX, y: subY, opacity: 1, scale: 1 }}
+                  exit={{ x: 0, y: 0, opacity: 0, scale: 0.5 }}
+                  transition={{ type: "spring", damping: 18, stiffness: 460, delay: idx * 0.008 }}
+                  onClick={() => handleNodeClick(node.type)}
+                  className={`absolute px-2 py-1.5 rounded-lg border bg-zinc-950/95 border-zinc-800 hover:border-zinc-600 text-zinc-300 hover:text-zinc-50 font-medium text-[10px] whitespace-nowrap cursor-pointer z-10 shadow-lg hover:scale-105 active:scale-95 transition-all max-w-[140px]`}
+                  title={`${node.label} — ${node.description}`}
+                >
+                  <div className="flex items-center gap-1.5">
+                    {/* Per-node icon so a node is recognizable at a glance
+                        rather than only by reading its label. */}
+                    <span className={`shrink-0 ${colors.text}`}>{getNodeIcon(node.type, node.category)}</span>
+                    <span className="truncate">{node.label}</span>
+                  </div>
+                </motion.div>
+              );
+            })}
         </AnimatePresence>
       </div>
     </div>

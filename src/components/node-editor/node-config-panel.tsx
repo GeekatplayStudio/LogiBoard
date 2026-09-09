@@ -13,6 +13,7 @@ import {
 import RangeNodeConfig from "./range-node-config";
 import ExtraNodeConfig from "./extra-node-config";
 import DeviceNodeConfig from "./device-node-config";
+import LayerPortalConfig from "./layer-portal-config";
 
 // Per-node-type config editors shown in a node's body. Split out of
 // custom-nodes.tsx to keep that file under the repo's module size guardrail.
@@ -490,6 +491,8 @@ export default function NodeConfigPanel({
           </div>
         </div>
       )}
+
+      <LayerPortalConfig type={type} data={data} onConfigChange={onConfigChange} />
     </div>
   );
 }

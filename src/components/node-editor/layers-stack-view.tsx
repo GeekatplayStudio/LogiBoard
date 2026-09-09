@@ -122,7 +122,30 @@ export default function LayersStackView() {
         }
       }
     });
-    return [...groups.values()].filter((g) => g.length > 1).map((g) => [...g].sort((a, b) => a.li - b.li));
+
+    const portalLinks: { a: { li: number; n: Node<NodeData> }; b: { li: number; n: Node<NodeData> } }[] = [];
+    layers.forEach((lDest, destLi) => {
+      for (const nDest of lDest.nodes) {
+        if (nDest.type === "layerInputNode" && (nDest.data.config?.sourceNodeId || nDest.data.config?.sourceChannel)) {
+          const targetKey = nDest.data.config.sourceChannel;
+          layers.forEach((lSrc, srcLi) => {
+            if (srcLi === destLi) return;
+            for (const nSrc of lSrc.nodes) {
+              if (nSrc.type === "layerOutputNode") {
+                const key = `[${lSrc.name}] ${nSrc.data.config?.channelName || "sharedOutput"}`;
+                if ((!nDest.data.config?.sourceLayerId || nDest.data.config.sourceLayerId === lSrc.id) &&
+                  (nDest.data.config?.sourceNodeId ? nSrc.id === nDest.data.config.sourceNodeId : key === targetKey)) {
+                  portalLinks.push({ a: { li: srcLi, n: nSrc }, b: { li: destLi, n: nDest } });
+                }
+              }
+            }
+          });
+        }
+      }
+    });
+
+    const sharedGroups = [...groups.values()].filter((g) => g.length > 1).map((g) => [...g].sort((a, b) => a.li - b.li));
+    return { sharedGroups, portalLinks, totalCount: sharedGroups.length + portalLinks.length };
   }, [layers]);
 
   const guarded = (fn: () => void) => {
@@ -163,16 +186,16 @@ export default function LayersStackView() {
               title={`Rename dimension (id: ${activeLayerId})`}
             />
             <span className="text-[10px] text-zinc-500">
-              {activeLayer?.nodes.length ?? 0} nodes · {activeLayer?.edges.length ?? 0} links · {bridges.length} bridges
+              {activeLayer?.nodes.length ?? 0} nodes · {activeLayer?.edges.length ?? 0} links · {bridges.totalCount} bridges
             </span>
             <div className="w-px h-4 bg-zinc-800" />
             <button onClick={() => activeLayer && duplicateLayer(activeLayer.id)} className="p-1 rounded text-zinc-400 hover:text-[#9AC0C4] hover:bg-zinc-800/70 transition" title="Duplicate this dimension">
               <Copy size={13} />
             </button>
-            <button onClick={() => activeLayer && deleteLayer(activeLayer.id)} disabled={layers.length <= 1} className="p-1 rounded text-zinc-400 hover:text-red-400 hover:bg-zinc-800/70 disabled:opacity-30 transition" title="Collapse this dimension">
+            <button onClick={() => activeLayer && deleteLayer(activeLayer.id)} disabled={layers.length <= 1 || !activeLayer} className="p-1 rounded text-zinc-400 hover:text-red-400 hover:bg-zinc-800/70 disabled:opacity-30 transition" title="Collapse this dimension">
               <Trash2 size={13} />
             </button>
-            <button onClick={addLayer} className="p-1 rounded text-zinc-400 hover:text-[#9AC0C4] hover:bg-zinc-800/70 transition" title="New dimension">
+            <button onClick={() => addLayer()} className="p-1 rounded text-zinc-400 hover:text-[#9AC0C4] hover:bg-zinc-800/70 transition" title="New dimension">
               <Plus size={13} />
             </button>
             <div className="w-px h-4 bg-zinc-800" />
@@ -310,7 +333,7 @@ export default function LayersStackView() {
                     const trig = isTriggerHandle(e.sourceHandle);
                     return (
                       <path
-                        key={e.id}
+                        key={`lsv_e_${idx}_${e.id}`}
                         d={`M ${p1.x} ${p1.y} Q ${mx} ${my} ${p2.x} ${p2.y}`}
                         fill="none"
                         stroke={trig ? MUTED_COLORS.amber : MUTED_COLORS.blue}
@@ -328,7 +351,7 @@ export default function LayersStackView() {
                     const federated = !!n.data.config?.isFederated;
                     if (!selected) {
                       return (
-                        <g key={n.id}>
+                        <g key={`lsv_n_${idx}_${n.id}`}>
                           {bridged && <circle cx={p.x} cy={p.y} r={8} fill="none" stroke={MUTED_COLORS.cyan} strokeWidth={1} opacity={0.7} />}
                           {federated && <circle cx={p.x} cy={p.y} r={11} fill="none" stroke={MUTED_COLORS.fuchsia} strokeWidth={1} opacity={0.7} strokeDasharray="3 3" />}
                           <circle cx={p.x} cy={p.y} r={4.5} fill={color} opacity={0.9} />
@@ -338,7 +361,7 @@ export default function LayersStackView() {
                     const bw = 78, bh = 20;
                     const label = (n.data.label || n.type || "").slice(0, 13);
                     return (
-                      <g key={n.id}>
+                      <g key={`lsv_n_${idx}_${n.id}`}>
                         {bridged && (
                           <rect x={p.x - bw / 2 - 4} y={p.y - bh / 2 - 4} width={bw + 8} height={bh + 8} rx={7} fill="none" stroke={MUTED_COLORS.cyan} strokeWidth={1.2} opacity={0.75} filter="url(#lsv-glow)" />
                         )}
@@ -357,8 +380,8 @@ export default function LayersStackView() {
               );
             })}
 
-            {/* Cross-layer bridge connectors */}
-            {bridges.map((group, gi) =>
+            {/* Cross-layer shared node connectors */}
+            {bridges.sharedGroups.map((group, gi) =>
               group.slice(0, -1).map((a, i) => {
                 const b = group[i + 1];
                 const ma = layerMeta[a.li];
@@ -381,6 +404,28 @@ export default function LayersStackView() {
                 );
               })
             )}
+
+            {/* Dedicated Dimension Portal Beams */}
+            {bridges.portalLinks.map(({ a, b }, pi) => {
+              const ma = layerMeta[a.li];
+              const mb = layerMeta[b.li];
+              const wa = worldOf(a.n, a.li, ma.xOff);
+              const wb = worldOf(b.n, b.li, mb.xOff);
+              const pa = project(wa.x, wa.y, wa.z, cam);
+              const pb = project(wb.x, wb.y, wb.z, cam);
+              const bow = -74;
+              const d = `M ${pa.x} ${pa.y} C ${pa.x + bow} ${pa.y - 28}, ${pb.x + bow} ${pb.y + 28}, ${pb.x} ${pb.y}`;
+              return (
+                <g key={`portal_beam_${pi}`} pointerEvents="none">
+                  <path d={d} fill="none" stroke="url(#lsv-fed)" strokeWidth={2.2} opacity={0.9} filter="url(#lsv-glow)" className="lsv-flow" />
+                  <circle r={3.5} fill={MUTED_COLORS.fuchsia} filter="url(#lsv-glow)">
+                    <animateMotion dur="2.0s" repeatCount="indefinite" path={d} />
+                  </circle>
+                  <circle cx={pa.x} cy={pa.y} r={4} fill={MUTED_COLORS.cyan} opacity={0.9} />
+                  <circle cx={pb.x} cy={pb.y} r={4} fill={MUTED_COLORS.fuchsia} opacity={0.9} />
+                </g>
+              );
+            })}
           </g>
         )}
       </svg>
